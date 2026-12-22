@@ -1,8 +1,18 @@
 import json
 from pathlib import Path
 import pandas as pd
+from flask import current_app, has_app_context
 from app.models import db
 from app.models.entities import AssetColumn, DataAsset, QualityCheck, utcnow
+
+CORE_SAMPLE_ASSETS = {
+    "crm_export",
+    "customers",
+    "sales_orders_raw",
+    "orders_clean",
+    "revenue_report",
+    "monthly_forecast",
+}
 
 
 def _normalize_dtype(dtype) -> str:
@@ -19,9 +29,27 @@ def _normalize_dtype(dtype) -> str:
 
 
 def load_asset_dataframe(asset: DataAsset) -> pd.DataFrame:
-    if not asset.file_path:
+    path = Path(asset.file_path) if asset.file_path else None
+
+    # Self-heal core synthetic CSVs if container filesystem was reset (e.g. redeploy without volume)
+    if (path is None or not path.exists()) and asset.name in CORE_SAMPLE_ASSETS and has_app_context():
+        sample_dir = Path(current_app.config["SAMPLE_DATA_FOLDER"])
+        expected_path = sample_dir / f"{asset.name}.csv"
+        if not expected_path.exists():
+            from database.data_generator import generate_all_sample_datasets
+            file_map = generate_all_sample_datasets(sample_dir)
+            for name, csv_path in file_map.items():
+                row = DataAsset.query.filter_by(name=name).first()
+                if row and (not row.file_path or not Path(row.file_path).exists()):
+                    row.file_path = str(csv_path.resolve())
+            db.session.flush()
+        if expected_path.exists():
+            asset.file_path = str(expected_path.resolve())
+            db.session.flush()
+            path = expected_path
+
+    if path is None:
         raise FileNotFoundError(f"No backing CSV file is linked to dataset '{asset.name}'.")
-    path = Path(asset.file_path)
     if not path.exists():
         raise FileNotFoundError(f"Dataset file not found on disk: {path.name}")
     return pd.read_csv(path, low_memory=False)

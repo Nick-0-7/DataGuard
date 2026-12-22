@@ -196,8 +196,28 @@ def seed_database(sample_dir: Path, reset: bool = False, preserve_users: bool = 
     creds = _ensure_seed_users()
 
     if DataAsset.query.count() > 0 and not reset:
+        # On ephemeral container hosts (e.g. Railway redeploys), MySQL persists while
+        # sample_data/*.csv may be wiped. Always ensure core synthetic CSVs exist on disk.
+        core_names = [spec["name"] for spec in ASSET_SPECS]
+        missing_any = any(not (sample_dir / f"{name}.csv").exists() for name in core_names)
+        repaired_paths = 0
+        if missing_any:
+            file_map = generate_all_sample_datasets(sample_dir)
+            for name, csv_path in file_map.items():
+                asset = DataAsset.query.filter_by(name=name).first()
+                if asset:
+                    resolved = str(csv_path.resolve())
+                    if not asset.file_path or not Path(asset.file_path).exists():
+                        asset.file_path = resolved
+                        repaired_paths += 1
         db.session.commit()
-        return {"status": "already_seeded", "assets": DataAsset.query.count(), "generated_credentials": creds}
+        return {
+            "status": "already_seeded",
+            "assets": DataAsset.query.count(),
+            "regenerated_csvs": missing_any,
+            "repaired_paths": repaired_paths,
+            "generated_credentials": creds,
+        }
 
     file_map = generate_all_sample_datasets(sample_dir)
     now = utcnow()

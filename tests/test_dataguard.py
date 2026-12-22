@@ -266,3 +266,24 @@ def test_rbac_blocks_analyst_from_governance_decision_and_reset(client):
 
     # Analyst cannot reset demo
     assert client.post("/api/simulation/reset").status_code == 403
+
+
+def test_self_healing_missing_sample_csv(app_ctx, client):
+    """Simulate ephemeral container redeploy where MySQL persists but sample_data/*.csv is wiped."""
+    _login(client, "admin", "test-admin-pw-99")
+    sales = DataAsset.query.filter_by(name="sales_orders_raw").first()
+    csv_path = Path(sales.file_path)
+    assert csv_path.exists()
+    csv_path.unlink()
+    assert not csv_path.exists()
+
+    # Running simulation must automatically regenerate sales_orders_raw.csv instead of 404
+    sim = client.post("/api/simulation/inject", json={
+        "asset_name": "sales_orders_raw",
+        "anomaly_type": "volume_drop",
+        "params": {"target_count": 2000},
+    })
+    assert sim.status_code == 201, sim.get_json()
+    assert csv_path.exists()
+    vol = next(r for r in sim.get_json()["quality_scan"]["results"] if r["check_type"] == "volume")
+    assert vol["deviation_pct"] == pytest.approx(-80.0, abs=0.5)
