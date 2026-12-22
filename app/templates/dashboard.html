@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block content %}
+<!-- KPI Strip -->
+<div class="row g-3 mb-3" id="kpiRow">
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="dg-kpi">
+      <div>
+        <div class="dg-kpi-label">Total Datasets</div>
+        <div class="dg-kpi-value" id="kpiTotal">—</div>
+        <div class="dg-kpi-meta">Registered assets</div>
+      </div>
+      <div class="dg-kpi-icon bg-primary-subtle text-primary"><i class="bi bi-database"></i></div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="dg-kpi">
+      <div>
+        <div class="dg-kpi-label">Healthy</div>
+        <div class="dg-kpi-value text-success" id="kpiHealthy">—</div>
+        <div class="dg-kpi-meta">All checks passing</div>
+      </div>
+      <div class="dg-kpi-icon bg-success-subtle text-success"><i class="bi bi-check-circle"></i></div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="dg-kpi">
+      <div>
+        <div class="dg-kpi-label">Warning</div>
+        <div class="dg-kpi-value text-warning" id="kpiWarning">—</div>
+        <div class="dg-kpi-meta">Review recommended</div>
+      </div>
+      <div class="dg-kpi-icon bg-warning-subtle text-warning"><i class="bi bi-exclamation-circle"></i></div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="dg-kpi">
+      <div>
+        <div class="dg-kpi-label">Critical</div>
+        <div class="dg-kpi-value text-danger" id="kpiCritical">—</div>
+        <div class="dg-kpi-meta">Action required</div>
+      </div>
+      <div class="dg-kpi-icon bg-danger-subtle text-danger"><i class="bi bi-shield-x"></i></div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="dg-kpi">
+      <div>
+        <div class="dg-kpi-label">Active Incidents</div>
+        <div class="dg-kpi-value" id="kpiIncidents">—</div>
+        <div class="dg-kpi-meta" id="kpiPendingMeta">0 pending reviews</div>
+      </div>
+      <div class="dg-kpi-icon bg-info-subtle text-info"><i class="bi bi-activity"></i></div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="dg-kpi">
+      <div>
+        <div class="dg-kpi-label">Overall Trust</div>
+        <div class="dg-kpi-value" id="kpiTrust">—</div>
+        <div class="dg-kpi-meta" id="kpiTrustTier">Composite index</div>
+      </div>
+      <div class="dg-kpi-icon" style="background:#e0f2fe;color:#0284c7;"><i class="bi bi-award"></i></div>
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row g-3 mb-3">
+  <div class="col-lg-5">
+    <div class="dg-card h-100">
+      <div class="dg-card-header">
+        <div>
+          <h2 class="dg-card-title"><i class="bi bi-graph-up-arrow text-primary"></i> Quality Trend Over Time</h2>
+          <div class="dg-card-subtitle">Average Pandas quality check score across datasets</div>
+        </div>
+      </div>
+      <div style="height:240px;"><canvas id="qualityTrendChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-3">
+    <div class="dg-card h-100">
+      <div class="dg-card-header">
+        <div>
+          <h2 class="dg-card-title"><i class="bi bi-pie-chart text-info"></i> Health Distribution</h2>
+          <div class="dg-card-subtitle">Current catalog status</div>
+        </div>
+      </div>
+      <div style="height:240px;"><canvas id="healthDonutChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="dg-card h-100">
+      <div class="dg-card-header">
+        <div>
+          <h2 class="dg-card-title"><i class="bi bi-bar-chart-line text-primary"></i> Volume vs. Baseline</h2>
+          <div class="dg-card-subtitle">Observed record counts vs. expected</div>
+        </div>
+      </div>
+      <div style="height:240px;"><canvas id="volumeBarChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- Recent Incidents Table -->
+<div class="dg-card mb-3">
+  <div class="dg-card-header">
+    <div>
+      <h2 class="dg-card-title"><i class="bi bi-exclamation-triangle text-danger"></i> Recent Incidents</h2>
+      <div class="dg-card-subtitle">Automatically raised when Pandas quality checks detect anomalies</div>
+    </div>
+    <a href="/incidents" class="btn btn-sm btn-outline-primary">View All Incidents</a>
+  </div>
+  <div class="table-responsive">
+    <table class="dg-table">
+      <thead>
+        <tr>
+          <th>Incident ID</th>
+          <th>Dataset</th>
+          <th>Issue Type</th>
+          <th>Severity</th>
+          <th>Detected</th>
+          <th>Status</th>
+          <th>Governance</th>
+          <th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody id="recentIncidentsBody">
+        <tr><td colspan="8" class="text-center py-4 text-muted">Loading incidents...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Alerts, Pipelines & Activity Row -->
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="dg-card h-100">
+      <div class="dg-card-header">
+        <h2 class="dg-card-title"><i class="bi bi-bell-fill text-warning"></i> Recent Anomaly Alerts</h2>
+        <a href="/quality" class="small text-decoration-none">Quality</a>
+      </div>
+      <div id="recentAlertsList"></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="dg-card h-100">
+      <div class="dg-card-header">
+        <h2 class="dg-card-title"><i class="bi bi-cpu text-info"></i> Recent Pipeline Runs</h2>
+      </div>
+      <div id="recentPipelinesList"></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="dg-card h-100">
+      <div class="dg-card-header">
+        <h2 class="dg-card-title"><i class="bi bi-clock-history text-secondary"></i> Recent Activity</h2>
+        <a href="/governance" class="small text-decoration-none">Audit</a>
+      </div>
+      <div id="recentActivityList"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

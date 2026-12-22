@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-6 col-md-3">
+    <div class="dg-kpi">
+      <div><div class="dg-kpi-label">Pending Review</div><div class="dg-kpi-value text-warning" id="govPending">0</div></div>
+      <div class="dg-kpi-icon bg-warning-subtle text-warning"><i class="bi bi-hourglass-split"></i></div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="dg-kpi">
+      <div><div class="dg-kpi-label">Approved</div><div class="dg-kpi-value text-success" id="govApproved">0</div></div>
+      <div class="dg-kpi-icon bg-success-subtle text-success"><i class="bi bi-check2-all"></i></div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="dg-kpi">
+      <div><div class="dg-kpi-label">Investigating</div><div class="dg-kpi-value text-primary" id="govInvestigating">0</div></div>
+      <div class="dg-kpi-icon bg-primary-subtle text-primary"><i class="bi bi-binoculars"></i></div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="dg-kpi">
+      <div><div class="dg-kpi-label">Rejected</div><div class="dg-kpi-value text-danger" id="govRejected">0</div></div>
+      <div class="dg-kpi-icon bg-danger-subtle text-danger"><i class="bi bi-x-octagon"></i></div>
+    </div>
+  </div>
+</div>
+
+{% if current_user and current_user.role != 'admin' %}
+<div class="alert alert-info py-2 px-3 small d-flex align-items-center gap-2 mb-3">
+  <i class="bi bi-info-circle-fill"></i>
+  <span>You are signed in as an <strong>Analyst</strong>. You can inspect all findings and audit history, while consequential governance decisions (Approve / Reject / Request Investigation) require an <strong>Administrator</strong>.</span>
+</div>
+{% endif %}
+
+<!-- Findings Queue -->
+<div class="dg-card mb-3">
+  <div class="dg-card-header flex-wrap">
+    <div>
+      <h2 class="dg-card-title"><i class="bi bi-clipboard2-check-fill text-primary"></i> Human-in-the-Loop Findings</h2>
+      <div class="dg-card-subtitle">No consequential governance action is taken automatically</div>
+    </div>
+    <select id="govDecisionFilter" class="form-select form-select-sm" style="width:200px;">
+      <option value="">All Findings</option>
+      <option value="pending">Pending Review</option>
+      <option value="approved">Approved</option>
+      <option value="investigation_requested">Investigation Requested</option>
+      <option value="rejected">Rejected</option>
+    </select>
+  </div>
+  <div id="govFindingsContainer">
+    <div class="text-center py-4 text-muted">Loading findings...</div>
+  </div>
+</div>
+
+<!-- Review History & Audit Log -->
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="dg-card h-100">
+      <div class="dg-card-header">
+        <h2 class="dg-card-title"><i class="bi bi-journal-check text-success"></i> Review Decision History</h2>
+      </div>
+      <div class="table-responsive">
+        <table class="dg-table">
+          <thead>
+            <tr>
+              <th>Finding</th>
+              <th>Dataset</th>
+              <th>Decision</th>
+              <th>Reviewer</th>
+              <th>Notes</th>
+              <th>Timestamp</th>
+            </tr>
+          </thead>
+          <tbody id="govHistoryBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="dg-card h-100">
+      <div class="dg-card-header">
+        <h2 class="dg-card-title"><i class="bi bi-shield-lock text-secondary"></i> Governance Audit Trail</h2>
+      </div>
+      <div id="govAuditList"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/governance.js') }}"></script>
+{% endblock %}

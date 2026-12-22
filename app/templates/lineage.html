@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/cytoscape@3.30.2/dist/cytoscape.min.js"></script>
+{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-xl-8">
+    <div class="dg-card">
+      <div class="dg-card-header flex-wrap">
+        <div>
+          <h2 class="dg-card-title"><i class="bi bi-diagram-3-fill text-info"></i> Interactive Lineage Graph</h2>
+          <div class="dg-card-subtitle">Click any dataset node to inspect upstream dependencies and downstream impact paths</div>
+        </div>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+          <select id="lineageFocusSelect" class="form-select form-select-sm" style="width:185px;">
+            <option value="">All Assets (No Highlight)</option>
+          </select>
+          <button class="btn btn-sm btn-light border" id="cyFitBtn" title="Fit graph"><i class="bi bi-arrows-fullscreen"></i></button>
+          <button class="btn btn-sm btn-light border" id="cyZoomInBtn" title="Zoom in"><i class="bi bi-zoom-in"></i></button>
+          <button class="btn btn-sm btn-light border" id="cyZoomOutBtn" title="Zoom out"><i class="bi bi-zoom-out"></i></button>
+          <button class="btn btn-sm btn-outline-secondary" id="cyResetBtn">Reset View</button>
+        </div>
+      </div>
+
+      <div class="dg-cy-canvas" id="cyLineage"></div>
+
+      <div class="d-flex flex-wrap align-items-center gap-3 mt-3 small text-muted">
+        <span><span class="dg-dot dg-dot-healthy me-1"></span>Healthy Node</span>
+        <span><span class="dg-dot dg-dot-warning me-1"></span>Warning Node</span>
+        <span><span class="dg-dot dg-dot-critical me-1"></span>Critical Node</span>
+        <span><i class="bi bi-file-earmark-bar-graph text-primary me-1"></i>Diamond/Purple Border = Business Report</span>
+        <span><i class="bi bi-arrow-right text-danger me-1"></i>Red Highlight = Impacted Downstream Path</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-4">
+    <div class="dg-card h-100" id="lineageInspector">
+      <div class="dg-empty">
+        <i class="bi bi-cursor"></i>
+        <div class="fw-semibold text-dark">Select a Dataset Node</div>
+        <div class="small">Inspect metadata, upstream sources, downstream dependent assets, and potential business impact.</div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/lineage.js') }}"></script>
+{% endblock %}

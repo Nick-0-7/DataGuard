@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/cytoscape@3.30.2/dist/cytoscape.min.js"></script>
+{% endblock %}
+{% block content %}
+<div class="mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+  <a href="/incidents" class="btn btn-sm btn-light border"><i class="bi bi-arrow-left me-1"></i>Back to Incidents</a>
+  <div class="d-flex gap-2">
+    <button class="btn btn-sm btn-outline-primary" id="rerunRcaBtn"><i class="bi bi-arrow-repeat me-1"></i>Re-run Root Cause Rules</button>
+    {% if current_user and current_user.role == 'admin' %}
+    <button class="btn btn-sm btn-outline-success" id="markResolvedBtn"><i class="bi bi-check2-circle me-1"></i>Mark Resolved</button>
+    {% endif %}
+  </div>
+</div>
+
+<div id="incidentDetailContainer" data-incident-id="{{ incident_id }}">
+  <div class="dg-card text-center py-5 text-muted">
+    <div class="spinner-border text-primary mb-2"></div>
+    <div>Loading incident evidence, root-cause ranking, and downstream impact...</div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/incident_detail.js') }}"></script>
+{% endblock %}

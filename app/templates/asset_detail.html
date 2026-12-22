@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+  <a href="/catalog" class="btn btn-sm btn-light border"><i class="bi bi-arrow-left me-1"></i>Back to Catalog</a>
+  <div class="d-flex gap-2">
+    <a href="/lineage?focus={{ asset_id }}" class="btn btn-sm btn-outline-info"><i class="bi bi-diagram-3 me-1"></i>View in Lineage</a>
+    <button class="btn btn-sm btn-dg-primary" id="runSingleScanBtn"><i class="bi bi-play-fill me-1"></i>Run Quality Checks</button>
+  </div>
+</div>
+
+<div id="assetDetailContainer" data-asset-id="{{ asset_id }}">
+  <div class="dg-card text-center py-5 text-muted">
+    <div class="spinner-border text-primary mb-2"></div>
+    <div>Loading dataset profile and observability history...</div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/asset_detail.js') }}"></script>
+{% endblock %}

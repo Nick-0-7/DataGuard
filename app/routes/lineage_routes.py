@@ -1,0 +1,72 @@
+from flask import Blueprint, jsonify, request
+from app.models import db
+from app.models.entities import DataAsset, LineageRelationship
+from app.services.activity_service import log_activity
+from app.services.lineage_service import (
+    build_cytoscape_graph,
+    get_downstream_impact,
+    get_upstream_dependencies,
+)
+from app.services.trust_service import recalculate_all_trust_scores
+from app.utils.decorators import admin_required_api, get_current_user, login_required_api
+
+lineage_bp = Blueprint("lineage", __name__, url_prefix="/api/lineage")
+
+
+@lineage_bp.get("")
+@login_required_api
+def get_lineage_graph():
+    focus_id = request.args.get("focus_asset_id", type=int)
+    incident_id = request.args.get("incident_id", type=int)
+    graph = build_cytoscape_graph(focus_asset_id=focus_id, incident_id=incident_id)
+    return jsonify(graph)
+
+
+@lineage_bp.get("/<int:asset_id>/dependencies")
+@login_required_api
+def get_asset_dependencies(asset_id: int):
+    asset = db.session.get(DataAsset, asset_id)
+    if not asset:
+        return jsonify({"error": "Dataset not found."}), 404
+    return jsonify({
+        "asset": asset.to_dict(),
+        "upstream": get_upstream_dependencies(asset_id),
+        "downstream": get_downstream_impact(asset_id),
+    })
+
+
+@lineage_bp.post("/relationships")
+@admin_required_api
+def add_relationship():
+    data = request.get_json(silent=True) or {}
+    up_id = data.get("upstream_asset_id")
+    down_id = data.get("downstream_asset_id")
+    if not up_id or not down_id or int(up_id) == int(down_id):
+        return jsonify({"error": "Valid distinct upstream and downstream asset IDs are required."}), 400
+
+    up = db.session.get(DataAsset, int(up_id))
+    down = db.session.get(DataAsset, int(down_id))
+    if not up or not down:
+        return jsonify({"error": "One or both specified datasets do not exist."}), 404
+
+    exists = LineageRelationship.query.filter_by(upstream_asset_id=up.id, downstream_asset_id=down.id).first()
+    if exists:
+        return jsonify({"error": "Lineage relationship already exists."}), 409
+
+    edge = LineageRelationship(
+        upstream_asset_id=up.id,
+        downstream_asset_id=down.id,
+        relationship_type=(data.get("relationship_type") or "etl_transform").strip(),
+        transformation_notes=(data.get("transformation_notes") or "").strip(),
+    )
+    db.session.add(edge)
+    recalculate_all_trust_scores(persist=True)
+    log_activity(
+        action_type="lineage_added",
+        entity_type="lineage",
+        entity_id=f"{up.name}->{down.name}",
+        user=get_current_user(),
+        description=f"Added lineage edge '{up.name}' -> '{down.name}'.",
+        commit=True,
+    )
+    return jsonify({"relationship": edge.to_dict()}), 201

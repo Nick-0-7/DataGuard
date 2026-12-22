@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign in to DataGuard — Intelligent Data Trust Platform</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/dataguard-logo.svg') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/dataguard.css') }}" rel="stylesheet">
+</head>
+<body class="dg-auth-body">
+  <!-- Subtle ambient volumetric lighting & particle wave canvas -->
+  <div class="dg-auth-bg" aria-hidden="true">
+    <div class="dg-auth-glow dg-auth-glow-tl"></div>
+    <div class="dg-auth-glow dg-auth-glow-tr"></div>
+    <div class="dg-auth-glow dg-auth-glow-bl"></div>
+    <div class="dg-auth-glow dg-auth-glow-br"></div>
+    <canvas id="dgParticleCanvas" class="dg-auth-particles"></canvas>
+  </div>
+
+  <main class="dg-auth-viewport">
+    <div class="dg-auth-stage">
+      <!-- Left Dark Navy Branding Panel -->
+      <section class="dg-auth-brand-panel" aria-label="DataGuard platform overview">
+        <div class="dg-auth-brand-top">
+          <!-- Shield + Database Logo Lockup -->
+          <div class="dg-auth-lockup">
+            <svg class="dg-auth-shield" viewBox="0 0 64 70" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <defs>
+                <linearGradient id="dgShieldStroke" x1="6" y1="4" x2="58" y2="66" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#38bdf8"/>
+                  <stop offset="50%" stop-color="#1d8cf8"/>
+                  <stop offset="100%" stop-color="#0284c7"/>
+                </linearGradient>
+                <linearGradient id="dgShieldFill" x1="32" y1="6" x2="32" y2="62" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#0f3c7c" stop-opacity="0.92"/>
+                  <stop offset="100%" stop-color="#061938" stop-opacity="0.96"/>
+                </linearGradient>
+                <linearGradient id="dgDbFill" x1="18" y1="20" x2="46" y2="48" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#7dd3fc"/>
+                  <stop offset="55%" stop-color="#38bdf8"/>
+                  <stop offset="100%" stop-color="#0ea5e9"/>
+                </linearGradient>
+              </defs>
+              <path d="M32 3L8 12.6V31.4C8 47.4 18.2 61.1 32 66C45.8 61.1 56 47.4 56 31.4V12.6L32 3Z"
+                    fill="url(#dgShieldFill)" stroke="url(#dgShieldStroke)" stroke-width="5.2" stroke-linejoin="round"/>
+              <!-- Stacked Database Icon -->
+              <ellipse cx="32" cy="24.5" rx="11.5" ry="4.1" fill="url(#dgDbFill)"/>
+              <path d="M20.5 24.5V31.5C20.5 33.76 25.65 35.6 32 35.6C38.35 35.6 43.5 33.76 43.5 31.5V24.5C43.5 26.76 38.35 28.6 32 28.6C25.65 28.6 20.5 26.76 20.5 24.5Z" fill="#0ea5e9"/>
+              <path d="M20.5 31.5V38.5C20.5 40.76 25.65 42.6 32 42.6C38.35 42.6 43.5 40.76 43.5 38.5V31.5C43.5 33.76 38.35 35.6 32 35.6C25.65 35.6 20.5 33.76 20.5 31.5Z" fill="#38bdf8"/>
+              <path d="M20.5 38.5V44.6C20.5 46.86 25.65 48.7 32 48.7C38.35 48.7 43.5 46.86 43.5 44.6V38.5C43.5 40.76 38.35 42.6 32 42.6C25.65 42.6 20.5 40.76 20.5 38.5Z" fill="#7dd3fc" fill-opacity="0.95"/>
+              <ellipse cx="32" cy="24.5" rx="11.5" ry="4.1" fill="#bae6fd" fill-opacity="0.45"/>
+            </svg>
+            <div class="dg-auth-divider-v" aria-hidden="true"></div>
+            <div>
+              <div class="dg-auth-brand-name">DataGuard</div>
+              <div class="dg-auth-brand-sub">Intelligent Data Trust Platform</div>
+            </div>
+          </div>
+
+          <h1 class="dg-auth-headline">
+            Intelligent Enterprise Data<br>
+            Trust &amp; Autonomous<br>
+            Operations Platform
+          </h1>
+
+          <p class="dg-auth-lead">
+            Discover enterprise datasets, monitor data quality, trace lineage impact, diagnose root causes, calculate explainable trust scores, and enforce human-in-the-loop governance.
+          </p>
+
+          <ul class="dg-auth-features">
+            <li>
+              <span class="dg-auth-check" aria-hidden="true"><i class="bi bi-check-lg"></i></span>
+              <span>Freshness, Volume, Schema &amp; Missing Value Monitoring</span>
+            </li>
+            <li>
+              <span class="dg-auth-check" aria-hidden="true"><i class="bi bi-check-lg"></i></span>
+              <span>Interactive Upstream &amp; Downstream Lineage</span>
+            </li>
+            <li>
+              <span class="dg-auth-check" aria-hidden="true"><i class="bi bi-check-lg"></i></span>
+              <span>Evidence-Ranked Root Cause Analysis &amp; Trust Scoring</span>
+            </li>
+            <li>
+              <span class="dg-auth-check" aria-hidden="true"><i class="bi bi-check-lg"></i></span>
+              <span>Role-Based Governance Review (Admin &amp; Analyst)</span>
+            </li>
+          </ul>
+        </div>
+
+        <footer class="dg-auth-team-footer">
+          <i class="bi bi-people dg-auth-team-icon" aria-hidden="true"></i>
+          <span>Team : <strong>QuantumCrew</strong></span>
+          <span class="dg-auth-team-sep" aria-hidden="true">|</span>
+          <span>Team Leader : <strong>Nikhil Manohar Kutre</strong></span>
+        </footer>
+      </section>
+
+      <!-- Right White Authentication Card -->
+      <section class="dg-auth-form-panel" aria-label="Sign in form">
+        <div class="dg-auth-form-inner">
+          <h2 class="dg-auth-title">Sign in to DataGuard</h2>
+          <p class="dg-auth-subtitle">Access your data intelligence and governance workspace.</p>
+
+          <div id="loginError" class="alert alert-danger dg-auth-alert d-none" role="alert">
+            <i class="bi bi-exclamation-circle-fill me-2"></i><span id="loginErrorText"></span>
+          </div>
+
+          <form id="loginForm" novalidate>
+            <div class="dg-auth-field">
+              <label for="username" class="dg-auth-label">Email or Username</label>
+              <div class="dg-auth-input-group">
+                <span class="dg-auth-input-addon"><i class="bi bi-envelope"></i></span>
+                <input
+                  type="text"
+                  id="username"
+                  name="username"
+                  class="dg-auth-input"
+                  placeholder="Enter your email or username"
+                  autocomplete="username"
+                  required
+                  autofocus
+                >
+              </div>
+            </div>
+
+            <div class="dg-auth-field">
+              <label for="password" class="dg-auth-label">Password</label>
+              <div class="dg-auth-input-group">
+                <span class="dg-auth-input-addon"><i class="bi bi-lock"></i></span>
+                <input
+                  type="password"
+                  id="password"
+                  name="password"
+                  class="dg-auth-input"
+                  placeholder="Enter your password"
+                  autocomplete="current-password"
+                  required
+                >
+                <button
+                  type="button"
+                  class="dg-auth-eye-btn"
+                  id="togglePasswordBtn"
+                  aria-label="Toggle password visibility"
+                  title="Show password"
+                >
+                  <i class="bi bi-eye" id="togglePasswordIcon"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="dg-auth-options">
+              <label class="dg-auth-remember" for="rememberMe">
+                <input type="checkbox" id="rememberMe" name="remember_me">
+                <span>Remember me</span>
+              </label>
+              <button
+                type="button"
+                class="dg-auth-forgot"
+                data-bs-toggle="modal"
+                data-bs-target="#forgotPasswordModal"
+              >Forgot password?</button>
+            </div>
+
+            <button type="submit" id="loginBtn" class="dg-auth-submit">
+              <span class="spinner-border spinner-border-sm me-2 d-none" id="loginSpinner" aria-hidden="true"></span>
+              <span id="loginBtnLabel">Sign In</span>
+              <i class="bi bi-arrow-right ms-2" id="loginBtnArrow" aria-hidden="true"></i>
+            </button>
+          </form>
+
+          <div class="dg-auth-info-box">
+            <i class="bi bi-info-circle dg-auth-info-icon" aria-hidden="true"></i>
+            <div>
+              <div class="dg-auth-info-title">Access Information</div>
+              <div class="dg-auth-info-text">
+                Use your registered admin or analyst credentials to continue.<br>
+                Demo accounts are seeded during setup (<code>database/seed_data.py</code>).
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Forgot Password Information Modal -->
+  <div class="modal fade" id="forgotPasswordModal" tabindex="-1" aria-labelledby="forgotModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+      <div class="modal-content border-0 shadow-lg rounded-4">
+        <div class="modal-header border-0 pb-1">
+          <h5 class="modal-title fw-bold fs-6" id="forgotModalTitle">
+            <i class="bi bi-shield-lock text-primary me-2"></i>Password Recovery
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body small text-secondary pt-1">
+          Workspace accounts are managed by your DataGuard administrator. To reset access for a local deployment, update the seed credentials in your <code>.env</code> file and contact your workspace administrator.
+        </div>
+        <div class="modal-footer border-0 pt-0">
+          <button type="button" class="btn btn-sm btn-primary px-3 rounded-3" data-bs-dismiss="modal">Got it</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    (function () {
+      const form = document.getElementById("loginForm");
+      const userInput = document.getElementById("username");
+      const passInput = document.getElementById("password");
+      const rememberCheck = document.getElementById("rememberMe");
+      const toggleBtn = document.getElementById("togglePasswordBtn");
+      const toggleIcon = document.getElementById("togglePasswordIcon");
+      const errBox = document.getElementById("loginError");
+      const errText = document.getElementById("loginErrorText");
+      const spinner = document.getElementById("loginSpinner");
+      const btn = document.getElementById("loginBtn");
+      const btnArrow = document.getElementById("loginBtnArrow");
+
+      // Restore remembered identifier only (never store password)
+      try {
+        const savedUser = localStorage.getItem("dataguard_remembered_user");
+        if (savedUser) {
+          userInput.value = savedUser;
+          rememberCheck.checked = true;
+          passInput.focus();
+        }
+      } catch (_) {}
+
+      // Show / hide password toggle
+      toggleBtn.addEventListener("click", () => {
+        const reveal = passInput.type === "password";
+        passInput.type = reveal ? "text" : "password";
+        toggleIcon.className = reveal ? "bi bi-eye-slash" : "bi bi-eye";
+        toggleBtn.title = reveal ? "Hide password" : "Show password";
+        toggleBtn.setAttribute("aria-label", reveal ? "Hide password" : "Show password");
+      });
+
+      function showError(msg) {
+        errText.textContent = msg;
+        errBox.classList.remove("d-none");
+      }
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        errBox.classList.add("d-none");
+        const username = userInput.value.trim();
+        const password = passInput.value;
+        if (!username || !password) {
+          showError("Please enter both your email or username and password.");
+          return;
+        }
+
+        spinner.classList.remove("d-none");
+        btnArrow.classList.add("d-none");
+        btn.disabled = true;
+
+        try {
+          const res = await fetch("/api/auth/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              username,
+              password,
+              remember_me: rememberCheck.checked,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            showError(data.error || "Sign-in failed. Please verify your credentials.");
+            return;
+          }
+          try {
+            if (rememberCheck.checked) {
+              localStorage.setItem("dataguard_remembered_user", username);
+            } else {
+              localStorage.removeItem("dataguard_remembered_user");
+            }
+          } catch (_) {}
+
+          const params = new URLSearchParams(window.location.search);
+          const nextUrl = params.get("next");
+          window.location.href = (nextUrl && nextUrl.startsWith("/")) ? nextUrl : "/dashboard";
+        } catch (err) {
+          showError("Network error. Please confirm the DataGuard server is running.");
+        } finally {
+          spinner.classList.add("d-none");
+          btnArrow.classList.remove("d-none");
+          btn.disabled = false;
+        }
+      });
+
+      // Subtle glowing dotted ribbon waves matching the reference aesthetic
+      const canvas = document.getElementById("dgParticleCanvas");
+      if (canvas && canvas.getContext) {
+        const ctx = canvas.getContext("2d");
+        function drawWaves() {
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const w = window.innerWidth;
+          const h = window.innerHeight;
+          canvas.width = w * dpr;
+          canvas.height = h * dpr;
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.clearRect(0, 0, w, h);
+
+          // Left-to-center lower dotted wave mesh
+          const ribbons = [
+            { yBase: h * 0.90, amp: 52, freq: 0.0046, phase: 0.4, color: "56, 189, 248", rows: 14, spread: 8, maxX: w * 0.62, startX: -20 },
+            { yBase: h * 0.93, amp: 44, freq: 0.0052, phase: 2.2, color: "37, 99, 235", rows: 12, spread: 7, maxX: w * 0.56, startX: -20 },
+            { yBase: h * 0.91, amp: 38, freq: 0.0044, phase: 4.1, color: "14, 165, 233", rows: 10, spread: 8, maxX: w + 20, startX: w * 0.66 },
+          ];
+          ribbons.forEach((rb) => {
+            for (let x = rb.startX; x < rb.maxX; x += 8) {
+              const t = (x - rb.startX) / (rb.maxX - rb.startX);
+              const edgeFade = Math.sin(t * Math.PI);
+              const waveY = rb.yBase + Math.sin(x * rb.freq + rb.phase) * rb.amp - Math.cos(x * rb.freq * 0.6) * 20;
+              for (let r = 0; r < rb.rows; r++) {
+                const py = waveY + r * rb.spread + Math.sin(x * 0.02 + r * 0.55) * 4;
+                const rowFade = 1 - r / rb.rows;
+                const alpha = 0.06 + edgeFade * rowFade * 0.42;
+                const radius = r < 2 ? 1.35 : 0.95;
+                ctx.fillStyle = `rgba(${rb.color}, ${alpha.toFixed(3)})`;
+                ctx.beginPath();
+                ctx.arc(x, py, radius, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+          });
+        }
+        drawWaves();
+        window.addEventListener("resize", drawWaves);
+      }
+    })();
+  </script>
+</body>
+</html>

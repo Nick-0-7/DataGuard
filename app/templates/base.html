@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ page_title }} — DataGuard</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/dataguard-logo.svg') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/dataguard.css') }}" rel="stylesheet">
+  {% block head_extra %}{% endblock %}
+</head>
+<body data-user-role="{{ current_user.role if current_user else '' }}" data-user-name="{{ current_user.full_name if current_user else '' }}">
+  <div class="dg-shell">
+    <!-- Collapsible Dark Navy Sidebar -->
+    <aside class="dg-sidebar" id="dgSidebar">
+      <a href="/dashboard" class="dg-brand">
+        <img src="{{ url_for('static', filename='images/dataguard-logo.svg') }}" alt="DataGuard">
+        <div class="dg-brand-text">
+          <span class="dg-brand-name">DataGuard</span>
+          <span class="dg-brand-sub">Enterprise Data Trust</span>
+        </div>
+      </a>
+
+      <nav class="dg-nav">
+        <div class="dg-nav-section">Observability</div>
+        <a href="/dashboard" class="dg-nav-link {% if active_page == 'dashboard' %}active{% endif %}">
+          <i class="bi bi-speedometer2"></i><span class="dg-nav-label">Dashboard</span>
+        </a>
+        <a href="/catalog" class="dg-nav-link {% if active_page == 'catalog' %}active{% endif %}">
+          <i class="bi bi-database-fill-gear"></i><span class="dg-nav-label">Data Asset Catalog</span>
+        </a>
+        <a href="/lineage" class="dg-nav-link {% if active_page == 'lineage' %}active{% endif %}">
+          <i class="bi bi-diagram-3-fill"></i><span class="dg-nav-label">Lineage Explorer</span>
+        </a>
+        <a href="/quality" class="dg-nav-link {% if active_page == 'quality' %}active{% endif %}">
+          <i class="bi bi-shield-check"></i><span class="dg-nav-label">Quality &amp; Simulation</span>
+        </a>
+
+        <div class="dg-nav-section mt-2">Trust &amp; Governance</div>
+        <a href="/incidents" class="dg-nav-link {% if active_page == 'incidents' %}active{% endif %}">
+          <i class="bi bi-exclamation-triangle-fill"></i><span class="dg-nav-label">Incidents &amp; RCA</span>
+        </a>
+        <a href="/trust" class="dg-nav-link {% if active_page == 'trust' %}active{% endif %}">
+          <i class="bi bi-award-fill"></i><span class="dg-nav-label">Data Trust Center</span>
+        </a>
+        <a href="/governance" class="dg-nav-link {% if active_page == 'governance' %}active{% endif %}">
+          <i class="bi bi-clipboard2-check-fill"></i><span class="dg-nav-label">Governance Review</span>
+        </a>
+      </nav>
+
+      <div class="dg-sidebar-footer">
+        <div class="d-flex align-items-center justify-content-between gap-2">
+          <div class="dg-sidebar-footer-text text-truncate">
+            <div class="small fw-semibold text-white text-truncate">{{ current_user.full_name if current_user else '' }}</div>
+            <div class="text-uppercase" style="font-size:10px;color:#22d3ee;">
+              {{ current_user.role if current_user else '' }} Access
+            </div>
+          </div>
+          <a href="/logout" class="btn btn-sm btn-outline-light border-0" title="Sign out">
+            <i class="bi bi-box-arrow-right"></i>
+          </a>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="dg-main">
+      <header class="dg-topbar">
+        <div class="d-flex align-items-center gap-3">
+          <button class="btn btn-sm btn-light border" id="dgSidebarToggle" title="Toggle sidebar">
+            <i class="bi bi-list fs-5"></i>
+          </button>
+          <div>
+            <h1 class="dg-topbar-title">{{ page_title }}</h1>
+          </div>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <span class="badge rounded-pill text-bg-light border text-secondary d-none d-md-inline-flex align-items-center gap-1" id="dgDbBadge">
+            <i class="bi bi-hdd-network text-info"></i> DB: Ready
+          </span>
+          <button class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1" id="dgQuickSimBtn" title="Inject -80% volume drop demo on sales_orders_raw">
+            <i class="bi bi-lightning-charge-fill"></i><span class="d-none d-sm-inline">Simulate -80% Drop</span>
+          </button>
+          {% if current_user and current_user.role == 'admin' %}
+          <button class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1" id="dgResetDemoBtn" title="Restore original clean demo state">
+            <i class="bi bi-arrow-counterclockwise"></i><span class="d-none d-sm-inline">Reset Demo</span>
+          </button>
+          {% endif %}
+          <span class="dg-badge {% if current_user and current_user.role == 'admin' %}dg-badge-report{% else %}dg-badge-info{% endif %}">
+            <i class="bi {% if current_user and current_user.role == 'admin' %}bi-person-fill-lock{% else %}bi-person-fill{% endif %}"></i>
+            {{ current_user.role if current_user else '' }}
+          </span>
+        </div>
+      </header>
+
+      <main class="dg-content">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <!-- Toast Notification Stack -->
+  <div class="dg-toast-container" id="dgToasts"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

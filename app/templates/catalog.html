@@ -1,0 +1,237 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="dg-card mb-3">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div class="d-flex flex-wrap align-items-center gap-2 flex-grow-1">
+      <div class="input-group" style="max-width:300px;">
+        <span class="input-group-text bg-light"><i class="bi bi-search"></i></span>
+        <input type="text" id="catalogSearch" class="form-control form-control-sm" placeholder="Search datasets, owner, ID...">
+      </div>
+      <select id="catalogDomain" class="form-select form-select-sm" style="max-width:190px;">
+        <option value="">All Domains</option>
+      </select>
+      <select id="catalogHealth" class="form-select form-select-sm" style="max-width:155px;">
+        <option value="">All Health States</option>
+        <option value="healthy">Healthy</option>
+        <option value="warning">Warning</option>
+        <option value="critical">Critical</option>
+      </select>
+      <select id="catalogSort" class="form-select form-select-sm" style="max-width:170px;">
+        <option value="id:asc">Sort: Asset ID</option>
+        <option value="name:asc">Sort: Name (A–Z)</option>
+        <option value="records:desc">Sort: Record Count</option>
+        <option value="trust:asc">Sort: Lowest Trust</option>
+        <option value="trust:desc">Sort: Highest Trust</option>
+        <option value="quality:asc">Sort: Lowest Quality</option>
+      </select>
+    </div>
+    <div class="d-flex gap-2">
+      <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#uploadCsvModal">
+        <i class="bi bi-cloud-upload me-1"></i> Upload &amp; Profile CSV
+      </button>
+      <button class="btn btn-sm btn-dg-primary" data-bs-toggle="modal" data-bs-target="#registerAssetModal">
+        <i class="bi bi-plus-lg me-1"></i> Register Dataset
+      </button>
+    </div>
+  </div>
+
+  <div class="table-responsive">
+    <table class="dg-table">
+      <thead>
+        <tr>
+          <th>Asset ID</th>
+          <th>Dataset</th>
+          <th>Domain</th>
+          <th>Owner</th>
+          <th>Source Type</th>
+          <th class="text-end">Records</th>
+          <th>Health</th>
+          <th>Quality</th>
+          <th>Trust</th>
+          <th>Last Updated</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="catalogTableBody">
+        <tr><td colspan="11" class="text-center py-4 text-muted">Loading catalog...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Register Dataset Modal -->
+<div class="modal fade" id="registerAssetModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <form class="modal-content" id="registerAssetForm">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold"><i class="bi bi-database-add text-primary me-2"></i>Register Enterprise Dataset</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Dataset Name (identifier) *</label>
+            <input type="text" name="name" class="form-control form-control-sm" placeholder="e.g. regional_sales_mart" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Display Name</label>
+            <input type="text" name="display_name" class="form-control form-control-sm" placeholder="e.g. Regional Sales Mart">
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Description</label>
+            <textarea name="description" rows="2" class="form-control form-control-sm" placeholder="Purpose and contents of this dataset..."></textarea>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Business Domain *</label>
+            <input type="text" name="business_domain" class="form-control form-control-sm" placeholder="e.g. Finance, Sales & Revenue" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Source Type</label>
+            <select name="source_type" class="form-select form-select-sm">
+              <option>Warehouse Table</option>
+              <option>ERP Database Extract</option>
+              <option>CRM SFTP Export</option>
+              <option>ETL Curated Layer</option>
+              <option>BI Report Dataset</option>
+              <option>CSV Upload</option>
+              <option>REST API Feed</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Owner Name *</label>
+            <input type="text" name="owner_name" class="form-control form-control-sm" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Owner Email</label>
+            <input type="email" name="owner_email" class="form-control form-control-sm" placeholder="owner@dataguard.local">
+          </div>
+          <div class="col-md-8">
+            <label class="form-label small fw-semibold">Storage Location *</label>
+            <input type="text" name="storage_location" class="form-control form-control-sm" placeholder="mysql://warehouse/schema.table" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Freshness SLA (hours)</label>
+            <input type="number" name="expected_freshness_hours" class="form-control form-control-sm" value="24" min="1">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Baseline Record Count</label>
+            <input type="number" name="baseline_record_count" class="form-control form-control-sm" value="0" min="0">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Upstream Parent (optional)</label>
+            <select name="upstream_asset_id" id="regUpstreamSelect" class="form-select form-select-sm">
+              <option value="">None</option>
+            </select>
+          </div>
+          <div class="col-md-4 d-flex align-items-end">
+            <div class="form-check mb-1">
+              <input class="form-check-input" type="checkbox" name="is_report" id="regIsReport">
+              <label class="form-check-label small fw-semibold" for="regIsReport">Business Report Asset</label>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-sm btn-light border" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-sm btn-dg-primary">Register Dataset</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Edit Metadata Modal -->
+<div class="modal fade" id="editAssetModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <form class="modal-content" id="editAssetForm">
+      <input type="hidden" id="editAssetId">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold"><i class="bi bi-pencil-square text-primary me-2"></i>Edit Dataset Metadata</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Display Name</label>
+            <input type="text" id="editDisplayName" class="form-control form-control-sm" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Business Domain</label>
+            <input type="text" id="editDomain" class="form-control form-control-sm" required>
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Description</label>
+            <textarea id="editDescription" rows="2" class="form-control form-control-sm"></textarea>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Owner Name</label>
+            <input type="text" id="editOwnerName" class="form-control form-control-sm" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Owner Email</label>
+            <input type="email" id="editOwnerEmail" class="form-control form-control-sm" required>
+          </div>
+          <div class="col-md-8">
+            <label class="form-label small fw-semibold">Storage Location</label>
+            <input type="text" id="editStorage" class="form-control form-control-sm" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Freshness SLA (hours)</label>
+            <input type="number" id="editSla" class="form-control form-control-sm" min="1" required>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-sm btn-light border" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-sm btn-dg-primary">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- CSV Upload & Profiling Modal -->
+<div class="modal fade" id="uploadCsvModal" tabindex="-1">
+  <div class="modal-dialog">
+    <form class="modal-content" id="uploadCsvForm" enctype="multipart/form-data">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold"><i class="bi bi-cloud-upload text-primary me-2"></i>Upload &amp; Profile CSV</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">CSV File *</label>
+          <input type="file" name="file" accept=".csv" class="form-control form-control-sm" required>
+          <div class="form-text">Automatically profiles column names, data types, missing values, distinct counts, and record counts with Pandas.</div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Target Mode</label>
+          <select name="asset_id" id="uploadTargetAsset" class="form-select form-select-sm">
+            <option value="">Register as new dataset</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Dataset Name (for new upload)</label>
+          <input type="text" name="name" class="form-control form-control-sm" placeholder="Auto-derived from filename if empty">
+        </div>
+        <div class="row g-2">
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Business Domain</label>
+            <input type="text" name="business_domain" class="form-control form-control-sm" value="Analytics">
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Owner Name</label>
+            <input type="text" name="owner_name" class="form-control form-control-sm" value="{{ current_user.full_name if current_user else '' }}">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-sm btn-light border" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-sm btn-dg-primary" id="uploadCsvSubmitBtn">Upload &amp; Profile</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/catalog.js') }}"></script>
+{% endblock %}

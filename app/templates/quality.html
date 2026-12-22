@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block content %}
+<!-- Interactive Anomaly Simulation Studio -->
+<div class="dg-sim-banner mb-3">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div>
+      <div class="d-flex align-items-center gap-2">
+        <span class="badge bg-info text-dark fw-bold">DEMO SCENARIO STUDIO</span>
+        <h2 class="h5 fw-bold text-white mb-0">Interactive Anomaly Simulation</h2>
+      </div>
+      <div class="small mt-1" style="color:#cbd5e1;">
+        Actually mutates the target CSV dataset or timestamp in MySQL/disk, logs a pipeline event, and runs the full observability workflow (Detection &rarr; Incident &rarr; Lineage Impact &rarr; RCA &rarr; Trust Recalculation &rarr; Governance Finding).
+      </div>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <select id="simAssetSelect" class="form-select form-select-sm bg-dark text-white border-secondary" style="width:200px;">
+        <option value="sales_orders_raw">sales_orders_raw (Demo)</option>
+      </select>
+      <button class="btn btn-sm btn-dg-cyan" id="runAllChecksBtn"><i class="bi bi-play-fill me-1"></i>Run All Checks</button>
+    </div>
+  </div>
+  <div class="row g-2">
+    <div class="col-md-3">
+      <button class="dg-sim-btn" data-sim-type="volume_drop">
+        <div class="fw-bold text-danger-emphasis mb-1" style="color:#fca5a5;"><i class="bi bi-graph-down-arrow me-1"></i>Sudden Volume Drop</div>
+        <div class="small" style="color:#cbd5e1;">Truncates dataset by 80% (e.g. 10,000 &rarr; 2,000 records)</div>
+      </button>
+    </div>
+    <div class="col-md-3">
+      <button class="dg-sim-btn" data-sim-type="stale_data">
+        <div class="fw-bold mb-1" style="color:#fcd34d;"><i class="bi bi-clock-history me-1"></i>Stale Dataset</div>
+        <div class="small" style="color:#cbd5e1;">Shifts last update timestamp far past expected SLA</div>
+      </button>
+    </div>
+    <div class="col-md-3">
+      <button class="dg-sim-btn" data-sim-type="missing_columns">
+        <div class="fw-bold mb-1" style="color:#93c5fd;"><i class="bi bi-layout-split me-1"></i>Missing Columns</div>
+        <div class="small" style="color:#cbd5e1;">Drops required columns from the CSV schema contract</div>
+      </button>
+    </div>
+    <div class="col-md-3">
+      <button class="dg-sim-btn" data-sim-type="missing_values">
+        <div class="fw-bold mb-1" style="color:#d8b4fe;"><i class="bi bi-patch-question me-1"></i>Increased Missing Values</div>
+        <div class="small" style="color:#cbd5e1;">Injects ~45% NaN values into key dataset columns</div>
+      </button>
+    </div>
+  </div>
+  <div id="simResultBanner" class="mt-3 d-none"></div>
+</div>
+
+<!-- Charts Row -->
+<div class="row g-3 mb-3">
+  <div class="col-lg-5">
+    <div class="dg-card h-100">
+      <div class="dg-card-header">
+        <div>
+          <h2 class="dg-card-title"><i class="bi bi-activity text-primary"></i> Quality Score Trend</h2>
+          <div class="dg-card-subtitle">Historical check executions</div>
+        </div>
+      </div>
+      <div style="height:220px;"><canvas id="qTrendChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-3">
+    <div class="dg-card h-100">
+      <div class="dg-card-header">
+        <div>
+          <h2 class="dg-card-title"><i class="bi bi-check2-square text-info"></i> Checks by Type</h2>
+          <div class="dg-card-subtitle">Pass / Warning / Fail</div>
+        </div>
+      </div>
+      <div style="height:220px;"><canvas id="qTypeChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="dg-card h-100">
+      <div class="dg-card-header">
+        <div>
+          <h2 class="dg-card-title"><i class="bi bi-stopwatch text-warning"></i> Freshness Monitoring</h2>
+          <div class="dg-card-subtitle">Hours since update vs. SLA</div>
+        </div>
+      </div>
+      <div style="height:220px;"><canvas id="qFreshnessChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- Per-Dataset 4-Check Matrix -->
+<div class="dg-card mb-3">
+  <div class="dg-card-header">
+    <div>
+      <h2 class="dg-card-title"><i class="bi bi-grid-3x3-gap text-primary"></i> Dataset Quality Matrix</h2>
+      <div class="dg-card-subtitle">Latest Freshness, Volume, Schema, and Missing Value results powered by Pandas</div>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="dg-table">
+      <thead>
+        <tr>
+          <th>Dataset</th>
+          <th>Health</th>
+          <th>Quality Score</th>
+          <th>Freshness</th>
+          <th>Volume</th>
+          <th>Schema</th>
+          <th>Missing Values</th>
+          <th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody id="qualityMatrixBody">
+        <tr><td colspan="8" class="text-center py-4 text-muted">Loading quality checks...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Detailed Recent Check Log -->
+<div class="dg-card">
+  <div class="dg-card-header">
+    <h2 class="dg-card-title"><i class="bi bi-list-check text-secondary"></i> Expected vs. Observed Check Results</h2>
+  </div>
+  <div class="table-responsive">
+    <table class="dg-table">
+      <thead>
+        <tr>
+          <th>Executed</th>
+          <th>Dataset</th>
+          <th>Check Type</th>
+          <th>Expected</th>
+          <th>Observed</th>
+          <th>Deviation</th>
+          <th>Score</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="qualityResultsBody"></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/quality.js') }}"></script>
+{% endblock %}

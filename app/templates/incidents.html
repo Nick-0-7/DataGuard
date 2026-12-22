@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-6 col-md-3">
+    <div class="dg-kpi">
+      <div><div class="dg-kpi-label">Total Incidents</div><div class="dg-kpi-value" id="incTotal">0</div></div>
+      <div class="dg-kpi-icon bg-primary-subtle text-primary"><i class="bi bi-collection"></i></div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="dg-kpi">
+      <div><div class="dg-kpi-label">Open</div><div class="dg-kpi-value text-danger" id="incOpen">0</div></div>
+      <div class="dg-kpi-icon bg-danger-subtle text-danger"><i class="bi bi-exclamation-octagon"></i></div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="dg-kpi">
+      <div><div class="dg-kpi-label">Investigating</div><div class="dg-kpi-value text-warning" id="incInvestigating">0</div></div>
+      <div class="dg-kpi-icon bg-warning-subtle text-warning"><i class="bi bi-search"></i></div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="dg-kpi">
+      <div><div class="dg-kpi-label">Critical Severity</div><div class="dg-kpi-value text-danger" id="incCritical">0</div></div>
+      <div class="dg-kpi-icon bg-danger-subtle text-danger"><i class="bi bi-fire"></i></div>
+    </div>
+  </div>
+</div>
+
+<div class="dg-card">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h2 class="dg-card-title"><i class="bi bi-exclamation-triangle-fill text-danger"></i> Incident Registry</h2>
+    <div class="d-flex gap-2 flex-wrap">
+      <select id="incSeverityFilter" class="form-select form-select-sm" style="width:160px;">
+        <option value="">All Severities</option>
+        <option value="critical">Critical</option>
+        <option value="high">High</option>
+        <option value="medium">Medium</option>
+        <option value="low">Low</option>
+      </select>
+      <select id="incStatusFilter" class="form-select form-select-sm" style="width:170px;">
+        <option value="">All Statuses</option>
+        <option value="open">Open</option>
+        <option value="investigating">Investigating</option>
+        <option value="resolved">Resolved</option>
+        <option value="dismissed">Dismissed</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="table-responsive">
+    <table class="dg-table">
+      <thead>
+        <tr>
+          <th>Incident ID</th>
+          <th>Dataset</th>
+          <th>Issue</th>
+          <th>Severity</th>
+          <th>Confidence</th>
+          <th>Detected</th>
+          <th>Status</th>
+          <th>Governance</th>
+          <th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody id="incidentsTableBody">
+        <tr><td colspan="9" class="text-center py-4 text-muted">Loading incidents...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/incidents.js') }}"></script>
+{% endblock %}

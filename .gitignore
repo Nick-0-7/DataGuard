@@ -1,0 +1,28 @@
+# Environment & Secrets
+.env
+*.local.db
+*.sqlite
+*.db
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+env/
+.pytest_cache/
+
+# DataGuard Runtime Files
+uploads/*
+!uploads/.gitkeep
+sample_data/*.csv
+!sample_data/.gitkeep
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

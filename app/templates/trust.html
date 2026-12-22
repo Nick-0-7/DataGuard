@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block content %}
+<!-- Top Trust Formula & Overview -->
+<div class="row g-3 mb-3">
+  <div class="col-lg-4">
+    <div class="dg-card h-100 d-flex flex-column justify-content-between">
+      <div>
+        <div class="dg-card-subtitle text-uppercase fw-bold">Enterprise Composite Index</div>
+        <div class="d-flex align-items-baseline gap-2 mt-2">
+          <span class="display-4 fw-bold" id="trustOverallScore" style="color:#0b1426;">—</span>
+          <span class="text-muted fs-5">/ 100</span>
+        </div>
+        <div id="trustOverallTier" class="mt-2"></div>
+      </div>
+      <div class="mt-3 p-3 rounded-3 bg-light border small">
+        <div class="fw-semibold text-dark mb-1"><i class="bi bi-calculator me-1 text-primary"></i>Transparent Formula</div>
+        <div class="dg-mono text-secondary">
+          Trust = (Freshness &times; 0.25) + (Quality &times; 0.35) + (Lineage &times; 0.20) + (Governance &times; 0.20)
+        </div>
+        <div class="text-muted mt-2" style="font-size:11.5px;" id="trustDisclaimer">
+          A trust score is a transparent, rule-based assessment — not a guarantee of correctness.
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="dg-card h-100">
+      <div class="dg-card-header">
+        <div>
+          <h2 class="dg-card-title"><i class="bi bi-bullseye text-info"></i> Dimension Averages</h2>
+          <div class="dg-card-subtitle">80–100 High &bull; 60–79 Moderate &bull; &lt;60 Low</div>
+        </div>
+      </div>
+      <div style="height:230px;"><canvas id="trustDimensionChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="dg-card h-100">
+      <div class="dg-card-header">
+        <div>
+          <h2 class="dg-card-title"><i class="bi bi-graph-up text-primary"></i> Trust Score History</h2>
+          <div class="dg-card-subtitle">Historical changes across calculations</div>
+        </div>
+        <button class="btn btn-sm btn-outline-primary" id="recalcTrustBtn"><i class="bi bi-arrow-repeat"></i></button>
+      </div>
+      <div style="height:230px;"><canvas id="trustHistoryChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- Dataset Trust Breakdown & Purpose-Aware Matrix -->
+<div class="dg-card mb-3">
+  <div class="dg-card-header">
+    <div>
+      <h2 class="dg-card-title"><i class="bi bi-shield-check text-success"></i> Dataset Trust Breakdown</h2>
+      <div class="dg-card-subtitle">Click a dataset row to inspect score deductions and purpose-aware suitability</div>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="dg-table">
+      <thead>
+        <tr>
+          <th>Dataset</th>
+          <th>Domain</th>
+          <th>Freshness (25%)</th>
+          <th>Quality (35%)</th>
+          <th>Lineage (20%)</th>
+          <th>Governance (20%)</th>
+          <th>Overall Trust</th>
+          <th class="text-end">Details</th>
+        </tr>
+      </thead>
+      <tbody id="trustTableBody">
+        <tr><td colspan="8" class="text-center py-4 text-muted">Loading trust scores...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Selected Dataset Explainability Panel -->
+<div id="trustDetailPanel"></div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/trust.js') }}"></script>
+{% endblock %}

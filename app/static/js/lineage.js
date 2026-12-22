@@ -1,0 +1,240 @@
+(function () {
+  let cy = null;
+  let allAssets = [];
+
+  async function loadLineage(focusId = null) {
+    try {
+      const url = focusId ? `/api/lineage?focus_asset_id=${focusId}` : "/api/lineage";
+      const data = await DG.api(url);
+
+      if (!allAssets.length) {
+        const assetsResp = await DG.api("/api/assets");
+        allAssets = assetsResp.assets;
+        const sel = document.getElementById("lineageFocusSelect");
+        sel.innerHTML = `<option value="">All Assets (No Highlight)</option>` +
+          allAssets.map((a) => `<option value="${a.id}" ${focusId == a.id ? "selected" : ""}>${DG.esc(a.display_name)}</option>`).join("");
+      }
+
+      renderGraph(data.elements);
+      if (focusId) {
+        inspectAsset(focusId);
+      }
+    } catch (err) {
+      DG.toast(err.message, "error");
+    }
+  }
+
+  function renderGraph(elements) {
+    const container = document.getElementById("cyLineage");
+    if (cy) cy.destroy();
+
+    // Compute deterministic horizontal layers for clean DAG layout
+    const layerGroups = {};
+    elements.filter((e) => !e.data.source).forEach((n) => {
+      const l = n.data.layer || 0;
+      if (!layerGroups[l]) layerGroups[l] = [];
+      layerGroups[l].push(n.data.id);
+    });
+
+    cy = cytoscape({
+      container,
+      elements,
+      style: [
+        {
+          selector: "node",
+          style: {
+            shape: "round-rectangle",
+            width: 175,
+            height: 64,
+            "background-color": "#ffffff",
+            "border-width": 3,
+            "border-color": "#10b981",
+            label: (ele) => `${ele.data("label")}\n${DG.fmtNum(ele.data("record_count"))} rows • Trust ${ele.data("trust_score")}`,
+            "text-wrap": "wrap",
+            "text-max-width": "160px",
+            "text-valign": "center",
+            "text-halign": "center",
+            "font-family": "Inter, sans-serif",
+            "font-size": 11,
+            "font-weight": 600,
+            color: "#0f172a",
+            "text-justification": "center",
+            "shadow-blur": 12,
+            "shadow-color": "#0f172a",
+            "shadow-opacity": 0.08,
+          },
+        },
+        {
+          selector: 'node[?is_report]',
+          style: {
+            "background-color": "#f5f3ff",
+            "border-style": "double",
+            "border-width": 4,
+          },
+        },
+        {
+          selector: 'node[health_status = "healthy"]',
+          style: { "border-color": "#10b981" },
+        },
+        {
+          selector: 'node[health_status = "warning"]',
+          style: { "border-color": "#f59e0b", "background-color": "#fffbeb" },
+        },
+        {
+          selector: 'node[health_status = "critical"]',
+          style: { "border-color": "#ef4444", "background-color": "#fef2f2" },
+        },
+        {
+          selector: 'node[highlighted = "origin"]',
+          style: {
+            "border-color": "#dc2626",
+            "border-width": 5,
+            "background-color": "#fee2e2",
+          },
+        },
+        {
+          selector: 'node[highlighted = "impacted"]',
+          style: {
+            "border-color": "#ea580c",
+            "border-width": 4,
+            "background-color": "#fff7ed",
+          },
+        },
+        {
+          selector: "edge",
+          style: {
+            width: 2.5,
+            "line-color": "#64748b",
+            "target-arrow-color": "#64748b",
+            "target-arrow-shape": "triangle",
+            "curve-style": "bezier",
+            label: "data(relationship_type)",
+            "font-size": 9,
+            color: "#64748b",
+            "text-background-color": "#f8fafc",
+            "text-background-opacity": 0.9,
+            "text-background-padding": "2px",
+          },
+        },
+        {
+          selector: "edge[?highlighted]",
+          style: {
+            width: 4,
+            "line-color": "#ef4444",
+            "target-arrow-color": "#ef4444",
+            "line-style": "solid",
+          },
+        },
+      ],
+      layout: {
+        name: "preset",
+        positions: (node) => {
+          const l = node.data("layer") || 0;
+          const siblings = layerGroups[l] || [node.id()];
+          const idx = siblings.indexOf(node.id());
+          const xGap = 240;
+          const yGap = 140;
+          const yOffset = ((siblings.length - 1) * yGap) / 2;
+          return { x: 120 + l * xGap, y: 260 + idx * yGap - yOffset };
+        },
+      },
+      wheelSensitivity: 0.25,
+    });
+
+    cy.fit(undefined, 40);
+
+    cy.on("tap", "node", (evt) => {
+      const assetId = evt.target.data("asset_id");
+      document.getElementById("lineageFocusSelect").value = String(assetId);
+      loadLineage(assetId);
+    });
+  }
+
+  async function inspectAsset(assetId) {
+    const panel = document.getElementById("lineageInspector");
+    panel.innerHTML = `<div class="text-center py-4 text-muted"><div class="spinner-border spinner-border-sm text-primary me-2"></div>Loading dependencies...</div>`;
+    try {
+      const data = await DG.api(`/api/lineage/${assetId}/dependencies`);
+      const a = data.asset;
+      const up = data.upstream;
+      const down = data.downstream;
+
+      const upHtml = up.length
+        ? up.map((u) => `
+          <div class="p-2 mb-2 rounded-3 bg-light border small">
+            <div class="d-flex justify-content-between align-items-center">
+              <a href="/assets/${u.asset.id}" class="fw-semibold text-decoration-none">${DG.esc(u.asset.display_name)}</a>
+              ${DG.badge(u.asset.health_status)}
+            </div>
+            <div class="text-muted mt-1" style="font-size:11px;">${DG.esc(u.path_names.join(" → "))}</div>
+          </div>
+        `).join("")
+        : `<div class="small text-muted">Source dataset (no upstream dependencies).</div>`;
+
+      const downHtml = down.affected_assets.length
+        ? down.affected_assets.map((d) => `
+          <div class="p-2 mb-2 rounded-3 border small" style="background:${d.is_report ? "#faf5ff" : "#fff7ed"};border-color:${d.is_report ? "#ddd6fe" : "#fed7aa"} !important;">
+            <div class="d-flex justify-content-between align-items-center gap-1">
+              <a href="/assets/${d.asset_id}" class="fw-semibold text-decoration-none text-dark">${DG.esc(d.display_name)}</a>
+              <div>${d.is_report ? '<span class="dg-badge dg-badge-report" style="font-size:9.5px;">Report</span> ' : ''}${DG.badge(d.health_status)}</div>
+            </div>
+            <div class="text-muted mt-1" style="font-size:11px;">Owner: ${DG.esc(d.owner_name)} &bull; Path: ${DG.esc(d.path_display)}</div>
+            <div class="text-danger mt-1" style="font-size:11px;">${DG.esc(d.business_impact)}</div>
+          </div>
+        `).join("")
+        : `<div class="small text-muted">No downstream consumers depend on this dataset.</div>`;
+
+      panel.innerHTML = `
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <div>
+            <span class="dg-mono badge text-bg-light border">${DG.esc(a.asset_code)}</span>
+            <h3 class="h5 fw-bold mt-1 mb-0">${DG.esc(a.display_name)}</h3>
+            <div class="dg-mono small text-muted">${DG.esc(a.name)}</div>
+          </div>
+          ${DG.badge(a.health_status)}
+        </div>
+        <div class="row g-2 my-2 text-center">
+          <div class="col-4"><div class="p-2 rounded bg-light border"><div style="font-size:10px;" class="text-muted">RECORDS</div><div class="fw-bold small">${DG.fmtNum(a.current_record_count)}</div></div></div>
+          <div class="col-4"><div class="p-2 rounded bg-light border"><div style="font-size:10px;" class="text-muted">QUALITY</div><div class="fw-bold small">${a.quality_score.toFixed(1)}</div></div></div>
+          <div class="col-4"><div class="p-2 rounded bg-light border"><div style="font-size:10px;" class="text-muted">TRUST</div><div class="fw-bold small">${a.trust_score.toFixed(1)}</div></div></div>
+        </div>
+        <div class="small text-muted mb-3">${DG.esc(a.description)}</div>
+        <div class="d-flex gap-2 mb-3">
+          <a href="/assets/${a.id}" class="btn btn-sm btn-dg-primary flex-grow-1">Open Dataset Details</a>
+        </div>
+
+        <hr class="my-3">
+        <div class="fw-bold small text-uppercase text-secondary mb-2"><i class="bi bi-arrow-down-left-square me-1"></i>Upstream Dependencies (${up.length})</div>
+        ${upHtml}
+
+        <div class="fw-bold small text-uppercase text-danger mt-3 mb-2"><i class="bi bi-arrow-up-right-square me-1"></i>Downstream Impact (${down.total_affected} total, ${down.total_reports_affected} report(s))</div>
+        ${downHtml}
+      `;
+    } catch (err) {
+      panel.innerHTML = `<div class="alert alert-danger small">${DG.esc(err.message)}</div>`;
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const params = new URLSearchParams(window.location.search);
+    const initialFocus = params.get("focus") ? Number(params.get("focus")) : null;
+    loadLineage(initialFocus);
+
+    document.getElementById("lineageFocusSelect").addEventListener("change", (e) => {
+      const val = e.target.value ? Number(e.target.value) : null;
+      loadLineage(val);
+    });
+    document.getElementById("cyFitBtn").addEventListener("click", () => cy && cy.fit(undefined, 40));
+    document.getElementById("cyZoomInBtn").addEventListener("click", () => cy && cy.zoom(cy.zoom() * 1.2));
+    document.getElementById("cyZoomOutBtn").addEventListener("click", () => cy && cy.zoom(cy.zoom() * 0.8));
+    document.getElementById("cyResetBtn").addEventListener("click", () => {
+      document.getElementById("lineageFocusSelect").value = "";
+      loadLineage(null);
+    });
+  });
+
+  window.dgRefreshPage = () => {
+    const val = document.getElementById("lineageFocusSelect").value;
+    loadLineage(val ? Number(val) : null);
+  };
+})();
