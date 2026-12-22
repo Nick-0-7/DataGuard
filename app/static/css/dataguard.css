@@ -678,14 +678,14 @@ body {
   border: 1px solid rgba(56, 189, 248, 0.26);
   border-right: none;
   border-radius: 22px 0 0 22px;
-  padding: 46px 48px 34px 48px;
+  padding: 46px 48px;
   box-shadow:
     0 28px 70px rgba(0, 0, 0, 0.55),
     inset 0 1px 0 rgba(125, 211, 252, 0.16);
   min-height: 560px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: center;
   position: relative;
   z-index: 1;
   backdrop-filter: blur(12px);
@@ -776,33 +776,6 @@ body {
   font-weight: 800;
   flex-shrink: 0;
   box-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
-}
-
-.dg-auth-team-footer {
-  margin-top: 30px;
-  padding-top: 18px;
-  border-top: 1px solid rgba(148, 163, 184, 0.2);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  font-size: 13.5px;
-  color: #b7c8de;
-}
-
-.dg-auth-team-footer strong {
-  color: #f8fafc;
-  font-weight: 700;
-}
-
-.dg-auth-team-icon {
-  color: #60a5fa;
-  font-size: 18px;
-  margin-right: 2px;
-}
-
-.dg-auth-team-sep {
-  color: rgba(148, 163, 184, 0.45);
 }
 
 /* Right pure white auth panel — intentionally slightly taller & layered over seam */
