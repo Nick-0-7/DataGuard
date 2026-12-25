@@ -482,3 +482,44 @@ def test_ai_copilot_llm_citation_whitelist(app_ctx, client, monkeypatch):
     assert len(msg["citations"]) == 1
     assert msg["citations"][0]["code"] == "AST-003"
     assert msg["citations"][0]["url"].startswith("/assets/")
+
+
+def test_lineage_cycle_detection_and_diamond_highlight(client):
+    _login(client, "admin", "test-admin-pw-99")
+    assets = {a["name"]: a["id"] for a in client.get("/api/assets").get_json()["assets"]}
+
+    # Non-integer IDs -> 400
+    assert client.post("/api/lineage/relationships", json={
+        "upstream_asset_id": "abc", "downstream_asset_id": assets["customers"]
+    }).status_code == 400
+
+    # Duplicate edge -> 409
+    assert client.post("/api/lineage/relationships", json={
+        "upstream_asset_id": assets["sales_orders_raw"],
+        "downstream_asset_id": assets["orders_clean"],
+    }).status_code == 409
+
+    # Cycle (monthly_forecast -> sales_orders_raw) -> 400
+    cyc = client.post("/api/lineage/relationships", json={
+        "upstream_asset_id": assets["monthly_forecast"],
+        "downstream_asset_id": assets["sales_orders_raw"],
+    })
+    assert cyc.status_code == 400
+    assert "cycle" in cyc.get_json()["error"].lower()
+
+    # Valid diamond shortcut (crm_export -> orders_clean) -> 201 and both paths highlighted
+    add = client.post("/api/lineage/relationships", json={
+        "upstream_asset_id": assets["crm_export"],
+        "downstream_asset_id": assets["orders_clean"],
+        "relationship_type": "direct_join",
+    })
+    assert add.status_code == 201
+
+    graph = client.get(f"/api/lineage?focus_asset_id={assets['crm_export']}").get_json()
+    hl_edges = {
+        (e["data"]["source"], e["data"]["target"])
+        for e in graph["elements"]
+        if "source" in e["data"] and e["data"]["highlighted"]
+    }
+    assert (f"asset_{assets['crm_export']}", f"asset_{assets['customers']}") in hl_edges
+    assert (f"asset_{assets['crm_export']}", f"asset_{assets['orders_clean']}") in hl_edges

@@ -6,6 +6,7 @@ from app.services.lineage_service import (
     build_cytoscape_graph,
     get_downstream_impact,
     get_upstream_dependencies,
+    would_create_cycle,
 )
 from app.services.trust_service import recalculate_all_trust_scores
 from app.utils.decorators import admin_required_api, get_current_user, login_required_api
@@ -39,19 +40,25 @@ def get_asset_dependencies(asset_id: int):
 @admin_required_api
 def add_relationship():
     data = request.get_json(silent=True) or {}
-    up_id = data.get("upstream_asset_id")
-    down_id = data.get("downstream_asset_id")
-    if not up_id or not down_id or int(up_id) == int(down_id):
+    try:
+        up_id = int(data.get("upstream_asset_id"))
+        down_id = int(data.get("downstream_asset_id"))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Valid integer upstream and downstream asset IDs are required."}), 400
+    if up_id == down_id:
         return jsonify({"error": "Valid distinct upstream and downstream asset IDs are required."}), 400
 
-    up = db.session.get(DataAsset, int(up_id))
-    down = db.session.get(DataAsset, int(down_id))
+    up = db.session.get(DataAsset, up_id)
+    down = db.session.get(DataAsset, down_id)
     if not up or not down:
         return jsonify({"error": "One or both specified datasets do not exist."}), 404
 
     exists = LineageRelationship.query.filter_by(upstream_asset_id=up.id, downstream_asset_id=down.id).first()
     if exists:
         return jsonify({"error": "Lineage relationship already exists."}), 409
+
+    if would_create_cycle(up.id, down.id):
+        return jsonify({"error": f"Cannot add '{up.name}' -> '{down.name}': this would create a cycle in the lineage graph."}), 400
 
     edge = LineageRelationship(
         upstream_asset_id=up.id,

@@ -134,6 +134,26 @@ def _estimate_business_impact(asset: DataAsset, depth: int) -> dict:
     }
 
 
+def would_create_cycle(upstream_asset_id: int, downstream_asset_id: int) -> bool:
+    """Return True if adding upstream -> downstream would introduce a cycle in the DAG."""
+    if upstream_asset_id == downstream_asset_id:
+        return True
+    _, downstream_map, _ = _build_adjacency()
+    visited = set()
+    queue = deque([downstream_asset_id])
+    while queue:
+        curr = queue.popleft()
+        if curr == upstream_asset_id:
+            return True
+        if curr in visited:
+            continue
+        visited.add(curr)
+        for edge in downstream_map.get(curr, []):
+            if edge.downstream_asset_id not in visited:
+                queue.append(edge.downstream_asset_id)
+    return False
+
+
 def build_cytoscape_graph(focus_asset_id: int | None = None, incident_id: int | None = None) -> dict:
     assets = DataAsset.query.order_by(DataAsset.id.asc()).all()
     edges = LineageRelationship.query.all()
@@ -151,11 +171,11 @@ def build_cytoscape_graph(focus_asset_id: int | None = None, incident_id: int | 
         highlighted_nodes.add(origin_id)
         impact = get_downstream_impact(origin_id)
         for item in impact["affected_assets"]:
-            pids = item["path_ids"]
-            for i in range(len(pids) - 1):
-                highlighted_nodes.add(pids[i])
-                highlighted_nodes.add(pids[i + 1])
-                highlighted_edges.add((pids[i], pids[i + 1]))
+            highlighted_nodes.add(item["asset_id"])
+        # Highlight every edge connecting nodes inside the impacted subgraph
+        for edge in edges:
+            if edge.upstream_asset_id in highlighted_nodes and edge.downstream_asset_id in highlighted_nodes:
+                highlighted_edges.add((edge.upstream_asset_id, edge.downstream_asset_id))
 
     # Active incident count per asset
     open_incidents = Incident.query.filter(Incident.status.in_(["open", "investigating"])).all()

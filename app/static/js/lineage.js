@@ -2,22 +2,40 @@
   let cy = null;
   let allAssets = [];
 
+  function resetInspector() {
+    const panel = document.getElementById("lineageInspector");
+    if (!panel) return;
+    panel.innerHTML = `
+      <div class="dg-empty">
+        <i class="bi bi-cursor"></i>
+        <div class="fw-semibold text-dark">Select a Dataset Node</div>
+        <div class="small">Inspect metadata, upstream sources, downstream dependent assets, and potential business impact.</div>
+      </div>
+    `;
+  }
+
+  async function refreshAssetDropdown(focusId = null) {
+    const sel = document.getElementById("lineageFocusSelect");
+    if (!sel) return null;
+    const assetsResp = await DG.api("/api/assets");
+    allAssets = assetsResp.assets || [];
+    const validFocus = focusId && allAssets.some((a) => a.id === focusId) ? focusId : null;
+    sel.innerHTML = `<option value="">All Assets (No Highlight)</option>` +
+      allAssets.map((a) => `<option value="${a.id}" ${validFocus === a.id ? "selected" : ""}>${DG.esc(a.display_name)}</option>`).join("");
+    return validFocus;
+  }
+
   async function loadLineage(focusId = null) {
     try {
-      const url = focusId ? `/api/lineage?focus_asset_id=${focusId}` : "/api/lineage";
+      const validFocus = await refreshAssetDropdown(focusId);
+      const url = validFocus ? `/api/lineage?focus_asset_id=${validFocus}` : "/api/lineage";
       const data = await DG.api(url);
 
-      if (!allAssets.length) {
-        const assetsResp = await DG.api("/api/assets");
-        allAssets = assetsResp.assets;
-        const sel = document.getElementById("lineageFocusSelect");
-        sel.innerHTML = `<option value="">All Assets (No Highlight)</option>` +
-          allAssets.map((a) => `<option value="${a.id}" ${focusId == a.id ? "selected" : ""}>${DG.esc(a.display_name)}</option>`).join("");
-      }
-
       renderGraph(data.elements);
-      if (focusId) {
-        inspectAsset(focusId);
+      if (validFocus) {
+        inspectAsset(validFocus);
+      } else {
+        resetInspector();
       }
     } catch (err) {
       DG.toast(err.message, "error");
@@ -26,6 +44,10 @@
 
   function renderGraph(elements) {
     const container = document.getElementById("cyLineage");
+    if (typeof cytoscape === "undefined") {
+      container.innerHTML = `<div class="dg-empty h-100 d-flex flex-column justify-content-center"><i class="bi bi-wifi-off text-warning"></i><div class="fw-semibold text-dark">Graph library unavailable</div><div class="small">Cytoscape.js could not load from CDN. Check internet access and reload.</div></div>`;
+      return;
+    }
     if (cy) cy.destroy();
 
     // Compute deterministic horizontal layers for clean DAG layout
