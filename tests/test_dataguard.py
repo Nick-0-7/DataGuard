@@ -287,3 +287,198 @@ def test_self_healing_missing_sample_csv(app_ctx, client):
     assert csv_path.exists()
     vol = next(r for r in sim.get_json()["quality_scan"]["results"] if r["check_type"] == "volume")
     assert vol["deviation_pct"] == pytest.approx(-80.0, abs=0.5)
+
+
+def test_ai_rca_summary_deterministic_fallback(client):
+    _login(client, "admin", "test-admin-pw-99")
+    sim = client.post("/api/simulation/inject", json={
+        "asset_name": "sales_orders_raw",
+        "anomaly_type": "volume_drop",
+        "params": {"target_count": 2000},
+    })
+    assert sim.status_code == 201
+    inc_id = sim.get_json()["quality_scan"]["incidents_created"][0]["id"]
+
+    # Initially no persisted AI summary, evidence items include EV-# citation_id
+    detail_before = client.get(f"/api/incidents/{inc_id}").get_json()
+    assert detail_before["ai_summary"] is None
+    assert detail_before["ai_status"]["configured"] is False
+    valid_cids = {e["citation_id"] for e in detail_before["incident"]["evidence"]}
+    assert "EV-1" in valid_cids
+
+    # Generate summary -> deterministic fallback when LLM disabled
+    gen = client.post(f"/api/incidents/{inc_id}/ai-summary", json={"mode": "auto"})
+    assert gen.status_code == 200
+    summary = gen.get_json()["ai_summary"]
+    assert summary["generation_mode"] == "deterministic_fallback"
+    assert summary["provider"] == "rule_engine"
+    assert len(summary["cited_evidence_ids"]) >= 1
+    assert set(summary["cited_evidence_ids"]).issubset(valid_cids)
+    assert "does not confirm root cause" in summary["disclaimer"].lower()
+    assert summary["uncertainty_note"]
+
+    # Persisted on subsequent GET
+    detail_after = client.get(f"/api/incidents/{inc_id}").get_json()
+    assert detail_after["ai_summary"]["id"] == summary["id"]
+
+
+def test_ai_rca_summary_llm_guardrails(app_ctx, client, monkeypatch):
+    import json as _json
+    from app.services import ai_rca_service
+
+    _login(client, "admin", "test-admin-pw-99")
+    sim = client.post("/api/simulation/inject", json={
+        "asset_name": "sales_orders_raw",
+        "anomaly_type": "volume_drop",
+        "params": {"target_count": 2000},
+    })
+    inc_id = sim.get_json()["quality_scan"]["incidents_created"][0]["id"]
+
+    app_ctx.config["LLM_PROVIDER"] = "openai"
+    app_ctx.config["OPENAI_API_KEY"] = "sk-test-fake"
+
+    # Case 1: LLM mixes valid EV-1 with hallucinated EV-999 -> EV-999 stripped & counted
+    def fake_mixed_call(*args, **kwargs):
+        return _json.dumps({
+            "summary": "Observed drop may indicate an incomplete batch (EV-1).",
+            "cited_evidence_ids": ["EV-1", "EV-999"],
+            "key_findings": [
+                {"statement": "Volume dropped 80%.", "evidence_ids": ["EV-1", "EV-888"]},
+            ],
+            "recommended_next_checks": ["Inspect source extraction logs."],
+            "uncertainty_note": "Cause is not confirmed until logs are verified.",
+        })
+
+    monkeypatch.setattr(ai_rca_service, "_call_openai", fake_mixed_call)
+    res1 = client.post(f"/api/incidents/{inc_id}/ai-summary", json={"mode": "auto"})
+    assert res1.status_code == 200
+    s1 = res1.get_json()["ai_summary"]
+    assert s1["generation_mode"] == "llm"
+    assert s1["provider"] == "openai"
+    assert s1["cited_evidence_ids"] == ["EV-1"]
+    assert s1["invalid_citations_stripped"] == 2
+    assert s1["key_findings"][0]["evidence_ids"] == ["EV-1"]
+
+    # Case 2: LLM returns ONLY hallucinated citations -> rejected & falls back to deterministic
+    def fake_ungrounded_call(*args, **kwargs):
+        return _json.dumps({
+            "summary": "Invented root cause claim.",
+            "cited_evidence_ids": ["EV-999"],
+            "key_findings": [],
+        })
+
+    monkeypatch.setattr(ai_rca_service, "_call_openai", fake_ungrounded_call)
+    res2 = client.post(f"/api/incidents/{inc_id}/ai-summary", json={"mode": "auto"})
+    assert res2.status_code == 200
+    s2 = res2.get_json()["ai_summary"]
+    assert s2["generation_mode"] == "deterministic_fallback"
+    assert "citation grounding check" in (s2["fallback_reason"] or "").lower()
+
+
+def test_scheduled_monitoring_rbac_and_cron(client):
+    # Unauthenticated cron calls must fail
+    assert client.post("/api/quality/cron/run").status_code == 401
+    assert client.post("/api/quality/cron/run", headers={"X-Cron-Secret": "wrong"}).status_code == 401
+
+    # Valid X-Cron-Secret executes scan across all 6 assets without session cookie
+    cron_ok = client.post("/api/quality/cron/run", headers={"X-Cron-Secret": "test-cron-secret-value"})
+    assert cron_ok.status_code == 200, cron_ok.get_json()
+    cron_body = cron_ok.get_json()
+    assert cron_body["status"] == "success"
+    assert cron_body["run"]["trigger_type"] == "cron"
+    assert cron_body["run"]["assets_checked"] == 6
+    assert cron_body["schedule"]["total_runs"] == 1
+
+    # Analyst can view schedule, cannot modify or manually trigger
+    _login(client, "analyst", "test-analyst-pw-99")
+    view = client.get("/api/quality/schedule")
+    assert view.status_code == 200
+    assert view.get_json()["schedule"]["total_runs"] == 1
+    assert client.put("/api/quality/schedule", json={"is_enabled": True}).status_code == 403
+    assert client.post("/api/quality/cron/run").status_code == 403
+    client.post("/api/auth/logout")
+
+    # Admin updates schedule & validates interval bounds
+    _login(client, "admin", "test-admin-pw-99")
+    bad = client.put("/api/quality/schedule", json={"interval_minutes": 0})
+    assert bad.status_code == 400
+
+    upd = client.put("/api/quality/schedule", json={
+        "is_enabled": True,
+        "interval_minutes": 30,
+        "create_incidents": True,
+    })
+    assert upd.status_code == 200
+    assert upd.get_json()["schedule"]["is_enabled"] is True
+    assert upd.get_json()["schedule"]["interval_minutes"] == 30
+    assert upd.get_json()["schedule"]["next_run_at"] is not None
+
+    # enforce_due skips when next_run_at is in the future
+    skipped = client.post("/api/quality/cron/run", json={"enforce_due": True})
+    assert skipped.status_code == 200
+    assert skipped.get_json()["status"] == "skipped"
+
+
+def test_ai_copilot_grounded_fallback_and_user_isolation(client):
+    # Auth required
+    assert client.get("/api/chat/history").status_code == 401
+    assert client.post("/api/chat", json={"message": "hi"}).status_code == 401
+
+    _login(client, "admin", "test-admin-pw-99")
+    assert client.post("/api/chat", json={"message": "   "}).status_code == 400
+    assert client.post("/api/chat", json={"message": "a" * 1600}).status_code == 400
+
+    # Downstream impact question grounded in lineage DAG
+    r1 = client.post("/api/chat", json={
+        "message": "If sales_orders_raw drops, what downstream reports are affected?",
+        "page_context": "/dashboard",
+    })
+    assert r1.status_code == 200
+    m1 = r1.get_json()["assistant_message"]
+    assert m1["generation_mode"] == "deterministic_fallback"
+    assert "revenue_report" in m1["content"]
+    assert any(c["label"] == "revenue_report" and c["url"].startswith("/assets/") for c in m1["citations"])
+
+    # Verify history stored for admin
+    h_admin = client.get("/api/chat/history").get_json()["messages"]
+    assert len(h_admin) == 2
+
+    # Switch to analyst: must NOT see admin's chat history
+    client.post("/api/auth/logout")
+    _login(client, "analyst", "test-analyst-pw-99")
+    assert client.get("/api/chat/history").get_json()["messages"] == []
+
+    # Analyst clearing history doesn't erase admin's messages
+    client.delete("/api/chat/history")
+    client.post("/api/auth/logout")
+    _login(client, "admin", "test-admin-pw-99")
+    assert len(client.get("/api/chat/history").get_json()["messages"]) == 2
+    client.delete("/api/chat/history")
+    assert client.get("/api/chat/history").get_json()["messages"] == []
+
+
+def test_ai_copilot_llm_citation_whitelist(app_ctx, client, monkeypatch):
+    import json as _json
+    from app.services import chat_service
+
+    _login(client, "admin", "test-admin-pw-99")
+    app_ctx.config["LLM_PROVIDER"] = "gemini"
+    app_ctx.config["GEMINI_API_KEY"] = "test-fake-gemini"
+
+    def fake_gemini(*args, **kwargs):
+        return _json.dumps({
+            "answer": "All 6 datasets are currently healthy.",
+            "citation_codes": ["AST-003", "FAKE-999"],
+            "follow_ups": ["Check scheduler status"],
+        })
+
+    monkeypatch.setattr(chat_service, "_call_gemini", fake_gemini)
+    res = client.post("/api/chat", json={"message": "Summarize health", "page_context": "/dashboard"})
+    assert res.status_code == 200
+    msg = res.get_json()["assistant_message"]
+    assert msg["generation_mode"] == "llm"
+    assert msg["provider"] == "gemini"
+    # FAKE-999 must be stripped; AST-003 gets real server-built URL
+    assert len(msg["citations"]) == 1
+    assert msg["citations"][0]["code"] == "AST-003"
+    assert msg["citations"][0]["url"].startswith("/assets/")

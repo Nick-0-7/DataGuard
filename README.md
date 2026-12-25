@@ -20,8 +20,10 @@ Observability Services (app/services/)
   ├── quality_service.py      → Freshness, Volume, Schema & Missing Value checks
   ├── lineage_service.py      → Directed DAG traversal & downstream impact analysis
   ├── rca_service.py          → Transparent, evidence-ranked rule-based RCA
+  ├── ai_rca_service.py       → Optional guardrailed LLM summary w/ citation checks & fallback
   ├── trust_service.py        → 4-dimension explainable Trust Score (0–100)
   ├── governance_service.py   → Human-in-the-loop finding review & audit log
+  ├── scheduler_service.py    → Automated monitoring schedule, lease lock & cron runner
   └── simulation_service.py   → Live anomaly injection & clean baseline reset
         │
         ▼
@@ -106,12 +108,13 @@ Open `http://127.0.0.1:5000` in your browser.
 | Dashboard | `GET /api/dashboard` |
 | Assets | `GET/POST /api/assets`, `GET/PUT/DELETE /api/assets/<id>`, `POST /api/assets/upload` |
 | Lineage | `GET /api/lineage`, `GET /api/lineage/<id>/dependencies`, `POST /api/lineage/relationships` |
-| Quality | `GET /api/quality/overview`, `POST /api/quality/run`, `POST /api/quality/run/<id>` |
+| Quality | `GET /api/quality/overview`, `POST /api/quality/run`, `POST /api/quality/run/<id>`, `GET/PUT /api/quality/schedule`, `POST /api/quality/cron/run` |
 | Anomalies & Impact | `GET /api/anomalies`, `GET /api/impact/<id>` |
-| Incidents | `GET /api/incidents`, `GET /api/incidents/<id>`, `POST /api/incidents/<id>/analyze`, `PATCH /api/incidents/<id>/status` |
+| Incidents | `GET /api/incidents`, `GET /api/incidents/<id>`, `POST /api/incidents/<id>/analyze`, `POST /api/incidents/<id>/ai-summary`, `PATCH /api/incidents/<id>/status` |
 | Trust | `GET /api/trust`, `GET /api/trust/<id>`, `POST /api/trust/recalculate` |
 | Governance | `GET /api/governance`, `POST /api/governance/<id>/decision` |
 | Simulation | `POST /api/simulation/inject`, `POST /api/simulation/reset` |
+| AI Copilot | `GET /api/chat/history`, `POST /api/chat`, `DELETE /api/chat/history` |
 
 ---
 

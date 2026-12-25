@@ -22,7 +22,7 @@
   <div class="row g-2">
     <div class="col-md-3">
       <button class="dg-sim-btn" data-sim-type="volume_drop">
-        <div class="fw-bold text-danger-emphasis mb-1" style="color:#fca5a5;"><i class="bi bi-graph-down-arrow me-1"></i>Sudden Volume Drop</div>
+        <div class="fw-bold mb-1" style="color:#fca5a5;"><i class="bi bi-graph-down-arrow me-1"></i>Sudden Volume Drop</div>
         <div class="small" style="color:#cbd5e1;">Truncates dataset by 80% (e.g. 10,000 &rarr; 2,000 records)</div>
       </button>
     </div>
@@ -46,6 +46,91 @@
     </div>
   </div>
   <div id="simResultBanner" class="mt-3 d-none"></div>
+</div>
+
+<!-- Automated Monitoring Scheduler Card -->
+<div class="dg-card mb-3">
+  <div class="dg-card-header flex-wrap gap-2">
+    <div>
+      <h2 class="dg-card-title">
+        <i class="bi bi-clock-history text-primary"></i> Automated Monitoring Scheduler
+        <span id="schedStatusBadge" class="badge text-bg-light border ms-1">Loading...</span>
+      </h2>
+      <div class="dg-card-subtitle">
+        Background interval scans and cron webhook trigger
+      </div>
+    </div>
+    <div class="d-flex gap-2 flex-wrap align-items-center" id="schedControlsWrap">
+      {% if current_user and current_user.role == 'admin' %}
+      <div class="form-check form-switch mb-0 me-1">
+        <input class="form-check-input" type="checkbox" role="switch" id="schedEnabledToggle">
+        <label class="form-check-label small fw-semibold" for="schedEnabledToggle">Enabled</label>
+      </div>
+      <select id="schedIntervalSelect" class="form-select form-select-sm" style="width:130px;">
+        <option value="1">Every 1 min</option>
+        <option value="5">Every 5 min</option>
+        <option value="15">Every 15 min</option>
+        <option value="30">Every 30 min</option>
+        <option value="60" selected>Every 60 min</option>
+        <option value="360">Every 6 hrs</option>
+        <option value="1440">Every 24 hrs</option>
+      </select>
+      <div class="form-check mb-0 me-1" title="Automatically raise incidents when scheduled checks fail">
+        <input class="form-check-input" type="checkbox" id="schedIncidentsToggle" checked>
+        <label class="form-check-label small" for="schedIncidentsToggle">Auto-incidents</label>
+      </div>
+      <button class="btn btn-sm btn-outline-primary" id="saveScheduleBtn"><i class="bi bi-save me-1"></i>Save</button>
+      <button class="btn btn-sm btn-dg-primary" id="triggerCronScanBtn"><i class="bi bi-play-circle me-1"></i>Run Scheduled Scan</button>
+      {% else %}
+      <span class="small text-muted"><i class="bi bi-lock me-1"></i>Admin access required to edit schedule</span>
+      {% endif %}
+    </div>
+  </div>
+  <div class="row g-2 small mb-2">
+    <div class="col-6 col-md-3">
+      <div class="p-2 rounded-3 bg-light border">
+        <div class="text-muted" style="font-size:10.5px;">LAST SCAN</div>
+        <div class="fw-semibold" id="schedLastRun">—</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="p-2 rounded-3 bg-light border">
+        <div class="text-muted" style="font-size:10.5px;">NEXT DUE</div>
+        <div class="fw-semibold" id="schedNextRun">—</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="p-2 rounded-3 bg-light border">
+        <div class="text-muted" style="font-size:10.5px;">TOTAL RUNS</div>
+        <div class="fw-semibold" id="schedTotalRuns">0</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="p-2 rounded-3 bg-light border">
+        <div class="text-muted" style="font-size:10.5px;">EXECUTION MODE</div>
+        <div class="fw-semibold" id="schedModeInfo">Cron / Manual</div>
+      </div>
+    </div>
+  </div>
+  <div class="table-responsive mt-2">
+    <table class="dg-table">
+      <thead>
+        <tr>
+          <th>Run ID</th>
+          <th>Trigger</th>
+          <th>Started</th>
+          <th>Assets</th>
+          <th>Failed / Warn</th>
+          <th>Incidents</th>
+          <th>Duration</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="schedHistoryBody">
+        <tr><td colspan="8" class="text-center py-2 text-muted small">No automated scans executed yet.</td></tr>
+      </tbody>
+    </table>
+  </div>
 </div>
 
 <!-- Charts Row -->

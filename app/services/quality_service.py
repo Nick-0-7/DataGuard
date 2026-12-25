@@ -30,6 +30,8 @@ def run_quality_checks_for_asset(
     create_incidents: bool = True,
     actor_name: str = "Quality Monitor",
     user=None,
+    recalculate_trust: bool = True,
+    commit: bool = True,
 ) -> dict:
     """Execute all 4 Pandas-based quality checks for a dataset and persist results."""
     ensure_default_quality_checks(asset)
@@ -259,7 +261,8 @@ def run_quality_checks_for_asset(
     # Propagate health downgrade notification visually? Keep explicit distinction:
     # We keep direct asset health from its own checks, while Lineage/Trust scores
     # explicitly penalize downstream assets whose upstream is critical/warning.
-    recalculate_all_trust_scores(persist=True)
+    if recalculate_trust:
+        recalculate_all_trust_scores(persist=True)
 
     log_activity(
         action_type="quality_scan",
@@ -277,7 +280,8 @@ def run_quality_checks_for_asset(
             "incidents_created": [i.incident_code for i in created_incidents],
         },
     )
-    db.session.commit()
+    if commit:
+        db.session.commit()
 
     return {
         "asset": asset.to_dict(),
@@ -368,9 +372,25 @@ def _build_incident_description(asset: DataAsset, res: QualityResult) -> str:
     return f"Quality check '{res.check_type}' failed on '{asset.name}': observed {res.observed_value}."
 
 
-def run_quality_checks_all(actor_name: str = "Quality Monitor", user=None) -> list[dict]:
+def run_quality_checks_all(
+    actor_name: str = "Quality Monitor",
+    user=None,
+    create_incidents: bool = True,
+) -> list[dict]:
     assets = DataAsset.query.order_by(DataAsset.id.asc()).all()
     outputs = []
     for asset in assets:
-        outputs.append(run_quality_checks_for_asset(asset, create_incidents=True, actor_name=actor_name, user=user))
+        outputs.append(
+            run_quality_checks_for_asset(
+                asset,
+                create_incidents=create_incidents,
+                actor_name=actor_name,
+                user=user,
+                recalculate_trust=False,
+                commit=False,
+            )
+        )
+    if assets:
+        recalculate_all_trust_scores(persist=True)
+    db.session.commit()
     return outputs

@@ -19,6 +19,7 @@ from app.models.entities import (
     DataAsset,
     GovernanceReview,
     Incident,
+    IncidentAISummary,
     IncidentEvidence,
     LineageRelationship,
     PipelineRun,
@@ -180,6 +181,7 @@ def seed_database(sample_dir: Path, reset: bool = False, preserve_users: bool = 
     if reset:
         ActivityLog.query.delete()
         GovernanceReview.query.delete()
+        IncidentAISummary.query.delete()
         IncidentEvidence.query.delete()
         Incident.query.delete()
         TrustScore.query.delete()

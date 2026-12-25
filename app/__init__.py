@@ -31,6 +31,7 @@ def create_app(config_class=Config, auto_seed: bool = False) -> Flask:
     from app.routes.trust_routes import trust_bp
     from app.routes.governance_routes import governance_bp
     from app.routes.simulation_routes import simulation_bp
+    from app.routes.chat_routes import chat_bp
 
     for bp in (
         auth_bp,
@@ -43,6 +44,7 @@ def create_app(config_class=Config, auto_seed: bool = False) -> Flask:
         trust_bp,
         governance_bp,
         simulation_bp,
+        chat_bp,
     ):
         app.register_blueprint(bp)
 
@@ -77,5 +79,15 @@ def create_app(config_class=Config, auto_seed: bool = False) -> Flask:
             db.create_all()
             from database.seed_data import seed_database
             seed_database(Path(app.config["SAMPLE_DATA_FOLDER"]), reset=False)
+
+    # Start optional background monitoring thread (disabled in tests unless explicitly enabled)
+    if app.config.get("SCHEDULER_ENABLED") and not app.config.get("TESTING"):
+        import os
+        # Avoid launching twice inside Flask debug reloader parent process
+        if not app.debug or os.environ.get("WERKZEUG_RUN_MAIN") == "true":
+            with app.app_context():
+                db.create_all()
+            from app.services.scheduler_service import start_background_scheduler
+            start_background_scheduler(app)
 
     return app

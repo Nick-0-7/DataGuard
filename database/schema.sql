@@ -247,3 +247,82 @@ CREATE TABLE IF NOT EXISTS activity_logs (
     INDEX idx_activity_time (created_at),
     CONSTRAINT fk_activity_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 13. Incident AI Summaries (Guardrailed LLM / Deterministic Fallback Narratives)
+CREATE TABLE IF NOT EXISTS incident_ai_summaries (
+    id                         INT AUTO_INCREMENT PRIMARY KEY,
+    incident_id                INT NOT NULL,
+    generation_mode            VARCHAR(32) NOT NULL DEFAULT 'deterministic_fallback',
+    provider                   VARCHAR(32) NOT NULL DEFAULT 'rule_engine',
+    model_name                 VARCHAR(80),
+    summary_text               TEXT NOT NULL,
+    key_findings_json          TEXT,
+    recommended_checks_json    TEXT,
+    cited_evidence_ids_json    TEXT,
+    invalid_citations_stripped INT NOT NULL DEFAULT 0,
+    uncertainty_note           TEXT NOT NULL,
+    disclaimer                 TEXT NOT NULL,
+    fallback_reason            TEXT,
+    generated_by_id            INT NULL,
+    generated_by_name          VARCHAR(120) NOT NULL DEFAULT 'DataGuard System',
+    created_at                 DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_ai_sum_incident (incident_id),
+    INDEX idx_ai_sum_created (created_at),
+    CONSTRAINT fk_ai_sum_incident FOREIGN KEY (incident_id) REFERENCES incidents(id) ON DELETE CASCADE,
+    CONSTRAINT fk_ai_sum_user FOREIGN KEY (generated_by_id) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 14. Monitoring Schedules (Automated Quality Scan Configuration & Lease Lock)
+CREATE TABLE IF NOT EXISTS monitoring_schedules (
+    id                    INT AUTO_INCREMENT PRIMARY KEY,
+    schedule_key          VARCHAR(48) NOT NULL UNIQUE,
+    is_enabled            BOOLEAN NOT NULL DEFAULT FALSE,
+    interval_minutes      INT NOT NULL DEFAULT 60,
+    create_incidents      BOOLEAN NOT NULL DEFAULT TRUE,
+    running_since         DATETIME NULL,
+    last_run_at           DATETIME NULL,
+    next_run_at           DATETIME NULL,
+    last_run_status       VARCHAR(24),
+    last_run_trigger      VARCHAR(24),
+    last_run_summary      TEXT,
+    last_duration_seconds FLOAT,
+    total_runs            INT NOT NULL DEFAULT 0,
+    updated_at            DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 15. Monitoring Runs (Execution History for Scheduled & Cron Quality Scans)
+CREATE TABLE IF NOT EXISTS monitoring_runs (
+    id                INT AUTO_INCREMENT PRIMARY KEY,
+    run_code          VARCHAR(48) NOT NULL UNIQUE,
+    trigger_type      VARCHAR(24) NOT NULL DEFAULT 'manual',
+    actor_name        VARCHAR(120) NOT NULL DEFAULT 'Scheduler',
+    status            VARCHAR(24) NOT NULL DEFAULT 'success',
+    assets_checked    INT NOT NULL DEFAULT 0,
+    checks_failed     INT NOT NULL DEFAULT 0,
+    checks_warning    INT NOT NULL DEFAULT 0,
+    incidents_created INT NOT NULL DEFAULT 0,
+    duration_seconds  FLOAT NOT NULL DEFAULT 0.0,
+    summary           TEXT,
+    error_message     TEXT,
+    started_at        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    finished_at       DATETIME NULL,
+    INDEX idx_mon_runs_started (started_at),
+    INDEX idx_mon_runs_trigger (trigger_type)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 16. Chat Messages (Per-User Grounded AI Copilot Conversation History)
+CREATE TABLE IF NOT EXISTS chat_messages (
+    id              INT AUTO_INCREMENT PRIMARY KEY,
+    user_id         INT NOT NULL,
+    role            ENUM('user', 'assistant') NOT NULL,
+    content         TEXT NOT NULL,
+    generation_mode VARCHAR(32),
+    provider        VARCHAR(32),
+    model_name      VARCHAR(80),
+    citations_json  TEXT,
+    follow_ups_json TEXT,
+    page_context    VARCHAR(160),
+    created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_chat_user_time (user_id, created_at),
+    CONSTRAINT fk_chat_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

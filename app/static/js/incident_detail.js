@@ -11,19 +11,29 @@
       const evidence = inc.evidence || [];
       const steps = inc.recommended_steps || [];
       const reviews = inc.governance_reviews || [];
+      const aiSummary = data.ai_summary || null;
+      const aiStatus = data.ai_status || { configured: false, active_provider: "rule_engine" };
 
       const evHtml = evidence.length
-        ? evidence.map((e) => `
-          <div class="dg-evidence-item rank-${e.rank_order}">
-            <div class="d-flex justify-content-between align-items-center mb-1">
-              <div class="fw-bold small">#${e.rank_order} &bull; ${DG.esc(e.title)}</div>
+        ? evidence.map((e) => {
+          const cid = e.citation_id || `EV-${e.rank_order}`;
+          return `
+          <div class="dg-evidence-item rank-${e.rank_order}" id="evidence_${DG.esc(cid)}" style="transition:box-shadow 0.25s ease,border-color 0.25s ease;">
+            <div class="d-flex justify-content-between align-items-center mb-1 gap-2">
+              <div class="fw-bold small d-flex align-items-center gap-2">
+                <span class="dg-mono badge text-bg-dark">${DG.esc(cid)}</span>
+                <span>#${e.rank_order} &bull; ${DG.esc(e.title)}</span>
+              </div>
               <span class="badge text-bg-light border">Weight ${e.weight_score.toFixed(0)}</span>
             </div>
             <div class="small text-secondary">${DG.esc(e.summary)}</div>
             <div class="text-muted mt-1" style="font-size:11px;">Type: ${DG.esc(e.evidence_type.replace(/_/g, " "))}${e.source_asset_name ? ` &bull; Source: ${DG.esc(e.source_asset_name)}` : ""}</div>
           </div>
-        `).join("")
+        `;
+        }).join("")
         : `<div class="small text-muted">No supporting evidence recorded yet. Click "Re-run Root Cause Rules".</div>`;
+
+      const aiCardHtml = buildAiSummaryCard(aiSummary, aiStatus);
 
       const impactRows = (impact.affected_assets || []).length
         ? impact.affected_assets.map((d) => `
@@ -79,6 +89,10 @@
           </div>
         </div>
 
+        <div class="dg-card mb-3" id="aiSummaryCard">
+          ${aiCardHtml}
+        </div>
+
         <div class="row g-3 mb-3">
           <div class="col-lg-6">
             <div class="dg-card h-100">
@@ -132,9 +146,140 @@
       `;
 
       renderMiniGraph(data.lineage_graph.elements);
+      bindAiSummaryHandlers();
     } catch (err) {
       container.innerHTML = `<div class="alert alert-danger">${DG.esc(err.message)}</div>`;
     }
+  }
+
+  function renderCitationBadges(ids) {
+    if (!ids || !ids.length) return `<span class="text-muted small">None</span>`;
+    return ids.map((cid) =>
+      `<button type="button" class="btn btn-sm py-0 px-2 dg-mono border bg-white text-primary ev-jump-btn" style="font-size:11px;" data-cid="${DG.esc(cid)}" title="Jump to ${DG.esc(cid)}">${DG.esc(cid)}</button>`
+    ).join(" ");
+  }
+
+  function buildAiSummaryCard(aiSummary, aiStatus) {
+    const providerLabel = aiStatus.configured
+      ? `${String(aiStatus.active_provider || "").toUpperCase()} (${aiStatus.active_model || "default"})`
+      : "Deterministic Rule Fallback";
+
+    const header = `
+      <div class="dg-card-header flex-wrap gap-2">
+        <div>
+          <h3 class="dg-card-title"><i class="bi bi-stars text-primary"></i> AI-Assisted RCA Summary <span class="badge text-bg-light border fw-normal ms-1" style="font-size:10.5px;">Guardrailed</span></h3>
+          <div class="dg-card-subtitle">Grounded strictly in ranked rule-based evidence IDs &bull; Provider: <strong>${DG.esc(providerLabel)}</strong></div>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+          ${aiStatus.configured ? `<button class="btn btn-sm btn-outline-secondary" id="genAiDetBtn"><i class="bi bi-diagram-2 me-1"></i>Rule-Only Summary</button>` : ""}
+          <button class="btn btn-sm btn-dg-primary" id="genAiSummaryBtn">
+            <i class="bi bi-magic me-1"></i>${aiSummary ? "Regenerate Summary" : "Generate Summary"}
+          </button>
+        </div>
+      </div>
+    `;
+
+    if (!aiSummary) {
+      return `${header}
+        <div class="p-3 rounded-3 bg-light border small text-secondary d-flex align-items-center gap-2">
+          <i class="bi bi-shield-lock text-primary fs-5"></i>
+          <div>
+            No executive summary generated yet. Click <strong>Generate Summary</strong> to synthesize an evidence-cited briefing
+            ${aiStatus.configured ? "using the configured LLM with strict citation verification and automatic deterministic fallback." : "using DataGuard's deterministic rule-based evidence summary (no LLM API key configured)."}
+          </div>
+        </div>
+      `;
+    }
+
+    const isLlm = aiSummary.generation_mode === "llm";
+    const modeBadge = isLlm
+      ? `<span class="badge bg-primary-subtle text-primary border border-primary-subtle"><i class="bi bi-stars me-1"></i>LLM: ${DG.esc(aiSummary.provider)}${aiSummary.model_name ? ` / ${DG.esc(aiSummary.model_name)}` : ""}</span>`
+      : `<span class="badge bg-secondary-subtle text-dark border"><i class="bi bi-cpu me-1"></i>Deterministic Fallback</span>`;
+
+    const strippedBadge = aiSummary.invalid_citations_stripped > 0
+      ? `<span class="badge bg-warning-subtle text-dark border border-warning-subtle"><i class="bi bi-funnel me-1"></i>${aiSummary.invalid_citations_stripped} ungrounded citation(s) stripped</span>`
+      : "";
+
+    const findingsHtml = (aiSummary.key_findings || []).length
+      ? aiSummary.key_findings.map((f) => `
+          <li class="mb-2">
+            <span class="text-dark">${DG.esc(f.statement)}</span>
+            <span class="ms-1 d-inline-flex gap-1 align-items-center">${renderCitationBadges(f.evidence_ids)}</span>
+          </li>
+        `).join("")
+      : "";
+
+    const checksHtml = (aiSummary.recommended_next_checks || []).length
+      ? `<ul class="small text-secondary ps-3 mb-0">${aiSummary.recommended_next_checks.map((c) => `<li class="mb-1">${DG.esc(c)}</li>`).join("")}</ul>`
+      : "";
+
+    return `${header}
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        ${modeBadge}
+        ${strippedBadge}
+        <span class="small text-muted">Generated ${DG.fmtDate(aiSummary.created_at)} by ${DG.esc(aiSummary.generated_by_name)}</span>
+      </div>
+      ${aiSummary.fallback_reason ? `<div class="alert alert-light border py-2 px-3 small text-muted mb-2"><i class="bi bi-info-circle me-1"></i>${DG.esc(aiSummary.fallback_reason)}</div>` : ""}
+      <div class="p-3 rounded-3 border-start border-4 border-primary bg-light mb-3">
+        <div class="small text-dark">${DG.esc(aiSummary.summary)}</div>
+        <div class="mt-2 d-flex flex-wrap align-items-center gap-2">
+          <span class="text-muted fw-semibold" style="font-size:11px;">CITED EVIDENCE:</span>
+          ${renderCitationBadges(aiSummary.cited_evidence_ids)}
+        </div>
+      </div>
+      <div class="row g-3 mb-2">
+        ${findingsHtml ? `
+        <div class="col-lg-7">
+          <div class="fw-bold text-uppercase text-secondary mb-2" style="font-size:11px;">Key Evidence-Backed Findings</div>
+          <ul class="small ps-3 mb-0">${findingsHtml}</ul>
+        </div>` : ""}
+        ${checksHtml ? `
+        <div class="col-lg-5">
+          <div class="fw-bold text-uppercase text-secondary mb-2" style="font-size:11px;">Recommended Next Verification Checks</div>
+          ${checksHtml}
+        </div>` : ""}
+      </div>
+      <div class="mt-2 p-2 px-3 rounded-3 bg-warning-subtle bg-opacity-25 border border-warning-subtle small text-dark">
+        <i class="bi bi-shield-exclamation text-warning me-1"></i><strong>Uncertainty &amp; Disclaimer:</strong> ${DG.esc(aiSummary.uncertainty_note)} ${DG.esc(aiSummary.disclaimer)}
+      </div>
+    `;
+  }
+
+  function bindAiSummaryHandlers() {
+    async function triggerSummary(mode, btn) {
+      if (btn) btn.disabled = true;
+      try {
+        await DG.api(`/api/incidents/${incidentId}/ai-summary`, {
+          method: "POST",
+          body: JSON.stringify({ mode }),
+        });
+        DG.toast("Generated guardrailed RCA summary.", "success");
+        loadDetail();
+      } catch (err) {
+        DG.toast(err.message, "error");
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    const genBtn = document.getElementById("genAiSummaryBtn");
+    if (genBtn) genBtn.addEventListener("click", () => triggerSummary("auto", genBtn));
+    const detBtn = document.getElementById("genAiDetBtn");
+    if (detBtn) detBtn.addEventListener("click", () => triggerSummary("deterministic", detBtn));
+
+    document.querySelectorAll(".ev-jump-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const cid = btn.dataset.cid;
+        const target = document.getElementById(`evidence_${cid}`);
+        if (!target) return;
+        target.scrollIntoView({ behavior: "smooth", block: "center" });
+        target.style.boxShadow = "0 0 0 3px rgba(37, 99, 235, 0.35)";
+        target.style.borderColor = "#2563eb";
+        setTimeout(() => {
+          target.style.boxShadow = "";
+          target.style.borderColor = "";
+        }, 1800);
+      });
+    });
   }
 
   function renderMiniGraph(elements) {

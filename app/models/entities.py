@@ -399,6 +399,7 @@ class IncidentEvidence(db.Model):
             "weight_score": round(self.weight_score or 0.0, 1),
             "details": _loads(self.details_json, default={}),
             "rank_order": self.rank_order,
+            "citation_id": f"EV-{self.rank_order}",
             "created_at": _iso(self.created_at),
         }
 
@@ -515,5 +516,158 @@ class ActivityLog(db.Model):
             "entity_id": self.entity_id,
             "description": self.description,
             "metadata": _loads(self.metadata_json, default={}),
+            "created_at": _iso(self.created_at),
+        }
+
+
+class IncidentAISummary(db.Model):
+    __tablename__ = "incident_ai_summaries"
+
+    id = db.Column(db.Integer, primary_key=True)
+    incident_id = db.Column(
+        db.Integer, db.ForeignKey("incidents.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    generation_mode = db.Column(db.String(32), nullable=False, default="deterministic_fallback")
+    provider = db.Column(db.String(32), nullable=False, default="rule_engine")
+    model_name = db.Column(db.String(80), nullable=True)
+    summary_text = db.Column(db.Text, nullable=False)
+    key_findings_json = db.Column(db.Text, nullable=True)
+    recommended_checks_json = db.Column(db.Text, nullable=True)
+    cited_evidence_ids_json = db.Column(db.Text, nullable=True)
+    invalid_citations_stripped = db.Column(db.Integer, nullable=False, default=0)
+    uncertainty_note = db.Column(db.Text, nullable=False)
+    disclaimer = db.Column(db.Text, nullable=False)
+    fallback_reason = db.Column(db.Text, nullable=True)
+    generated_by_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    generated_by_name = db.Column(db.String(120), nullable=False, default="DataGuard System")
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow, index=True)
+
+    incident = db.relationship("Incident")
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "incident_id": self.incident_id,
+            "generation_mode": self.generation_mode,
+            "provider": self.provider,
+            "model_name": self.model_name,
+            "summary": self.summary_text,
+            "key_findings": _loads(self.key_findings_json, default=[]),
+            "recommended_next_checks": _loads(self.recommended_checks_json, default=[]),
+            "cited_evidence_ids": _loads(self.cited_evidence_ids_json, default=[]),
+            "invalid_citations_stripped": self.invalid_citations_stripped,
+            "uncertainty_note": self.uncertainty_note,
+            "disclaimer": self.disclaimer,
+            "fallback_reason": self.fallback_reason,
+            "generated_by_name": self.generated_by_name,
+            "created_at": _iso(self.created_at),
+        }
+
+
+class MonitoringSchedule(db.Model):
+    __tablename__ = "monitoring_schedules"
+
+    id = db.Column(db.Integer, primary_key=True)
+    schedule_key = db.Column(db.String(48), unique=True, nullable=False)
+    is_enabled = db.Column(db.Boolean, nullable=False, default=False)
+    interval_minutes = db.Column(db.Integer, nullable=False, default=60)
+    create_incidents = db.Column(db.Boolean, nullable=False, default=True)
+    running_since = db.Column(db.DateTime, nullable=True)
+    last_run_at = db.Column(db.DateTime, nullable=True)
+    next_run_at = db.Column(db.DateTime, nullable=True)
+    last_run_status = db.Column(db.String(24), nullable=True)
+    last_run_trigger = db.Column(db.String(24), nullable=True)
+    last_run_summary = db.Column(db.Text, nullable=True)
+    last_duration_seconds = db.Column(db.Float, nullable=True)
+    total_runs = db.Column(db.Integer, nullable=False, default=0)
+    updated_at = db.Column(db.DateTime, nullable=False, default=utcnow, onupdate=utcnow)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "schedule_key": self.schedule_key,
+            "is_enabled": bool(self.is_enabled),
+            "interval_minutes": self.interval_minutes,
+            "create_incidents": bool(self.create_incidents),
+            "is_running": self.running_since is not None,
+            "running_since": _iso(self.running_since),
+            "last_run_at": _iso(self.last_run_at),
+            "next_run_at": _iso(self.next_run_at),
+            "last_run_status": self.last_run_status,
+            "last_run_trigger": self.last_run_trigger,
+            "last_run_summary": self.last_run_summary or "",
+            "last_duration_seconds": round(self.last_duration_seconds, 2) if self.last_duration_seconds is not None else None,
+            "total_runs": self.total_runs or 0,
+            "updated_at": _iso(self.updated_at),
+        }
+
+
+class MonitoringRun(db.Model):
+    __tablename__ = "monitoring_runs"
+
+    id = db.Column(db.Integer, primary_key=True)
+    run_code = db.Column(db.String(48), unique=True, nullable=False)
+    trigger_type = db.Column(db.String(24), nullable=False, default="manual", index=True)
+    actor_name = db.Column(db.String(120), nullable=False, default="Scheduler")
+    status = db.Column(db.String(24), nullable=False, default="success")
+    assets_checked = db.Column(db.Integer, nullable=False, default=0)
+    checks_failed = db.Column(db.Integer, nullable=False, default=0)
+    checks_warning = db.Column(db.Integer, nullable=False, default=0)
+    incidents_created = db.Column(db.Integer, nullable=False, default=0)
+    duration_seconds = db.Column(db.Float, nullable=False, default=0.0)
+    summary = db.Column(db.Text, nullable=True)
+    error_message = db.Column(db.Text, nullable=True)
+    started_at = db.Column(db.DateTime, nullable=False, default=utcnow, index=True)
+    finished_at = db.Column(db.DateTime, nullable=True)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "run_code": self.run_code,
+            "trigger_type": self.trigger_type,
+            "actor_name": self.actor_name,
+            "status": self.status,
+            "assets_checked": self.assets_checked,
+            "checks_failed": self.checks_failed,
+            "checks_warning": self.checks_warning,
+            "incidents_created": self.incidents_created,
+            "duration_seconds": round(self.duration_seconds or 0.0, 2),
+            "summary": self.summary or "",
+            "error_message": self.error_message,
+            "started_at": _iso(self.started_at),
+            "finished_at": _iso(self.finished_at),
+        }
+
+
+class ChatMessage(db.Model):
+    __tablename__ = "chat_messages"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(
+        db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    role = db.Column(db.String(16), nullable=False)  # 'user' | 'assistant'
+    content = db.Column(db.Text, nullable=False)
+    generation_mode = db.Column(db.String(32), nullable=True)  # 'llm' | 'deterministic_fallback'
+    provider = db.Column(db.String(32), nullable=True)
+    model_name = db.Column(db.String(80), nullable=True)
+    citations_json = db.Column(db.Text, nullable=True)
+    follow_ups_json = db.Column(db.Text, nullable=True)
+    page_context = db.Column(db.String(160), nullable=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow, index=True)
+
+    user = db.relationship("User")
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "role": self.role,
+            "content": self.content,
+            "generation_mode": self.generation_mode,
+            "provider": self.provider,
+            "model_name": self.model_name,
+            "citations": _loads(self.citations_json, default=[]),
+            "follow_ups": _loads(self.follow_ups_json, default=[]),
+            "page_context": self.page_context,
             "created_at": _iso(self.created_at),
         }

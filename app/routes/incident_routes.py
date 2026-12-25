@@ -2,6 +2,11 @@ from flask import Blueprint, jsonify, request
 from app.models import db
 from app.models.entities import DataAsset, Incident, QualityResult, utcnow
 from app.services.activity_service import log_activity
+from app.services.ai_rca_service import (
+    generate_incident_ai_summary,
+    get_latest_ai_summary,
+    get_llm_status,
+)
 from app.services.lineage_service import build_cytoscape_graph, get_downstream_impact, get_upstream_dependencies
 from app.services.rca_service import run_root_cause_analysis
 from app.services.trust_service import recalculate_all_trust_scores
@@ -72,6 +77,28 @@ def get_incident(incident_id: int):
         "upstream": upstream,
         "downstream_impact": impact,
         "lineage_graph": lineage_graph,
+        "ai_summary": get_latest_ai_summary(incident.id),
+        "ai_status": get_llm_status(),
+    })
+
+
+@incidents_bp.post("/incidents/<int:incident_id>/ai-summary")
+@login_required_api
+def generate_ai_summary(incident_id: int):
+    incident = db.session.get(Incident, incident_id)
+    if not incident:
+        return jsonify({"error": "Incident not found."}), 404
+    data = request.get_json(silent=True) or {}
+    mode = (data.get("mode") or "auto").strip().lower()
+    force_deterministic = mode == "deterministic"
+    summary = generate_incident_ai_summary(
+        incident=incident,
+        user=get_current_user(),
+        force_deterministic=force_deterministic,
+    )
+    return jsonify({
+        "ai_summary": summary,
+        "ai_status": get_llm_status(),
     })
 
 

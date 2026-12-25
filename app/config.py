@@ -61,6 +61,21 @@ class Config:
 
     DB_BACKEND = "mysql" if SQLALCHEMY_DATABASE_URI.startswith("mysql") else "sqlite"
 
+    # Optional AI-Assisted RCA Summary (guardrailed over ranked rule-based evidence)
+    LLM_PROVIDER = (os.getenv("LLM_PROVIDER") or "auto").strip().lower()
+    GEMINI_API_KEY = (os.getenv("GEMINI_API_KEY") or "").strip()
+    GEMINI_MODEL = (os.getenv("GEMINI_MODEL") or "gemini-2.5-flash").strip()
+    OPENAI_API_KEY = (os.getenv("OPENAI_API_KEY") or "").strip()
+    OPENAI_MODEL = (os.getenv("OPENAI_MODEL") or "gpt-4o-mini").strip()
+    OPENAI_BASE_URL = (os.getenv("OPENAI_BASE_URL") or "https://api.openai.com/v1").strip().rstrip("/")
+    LLM_TIMEOUT_SECONDS = int(os.getenv("LLM_TIMEOUT_SECONDS", "15"))
+
+    # Scheduled Automated Monitoring & Cron Trigger
+    SCHEDULER_ENABLED = os.getenv("SCHEDULER_ENABLED", "0").strip().lower() in ("1", "true", "yes")
+    SCHEDULER_DEFAULT_INTERVAL_MINUTES = max(1, int(os.getenv("SCHEDULER_INTERVAL_MINUTES", "60")))
+    SCHEDULER_POLL_SECONDS = max(5, int(os.getenv("SCHEDULER_POLL_SECONDS", "30")))
+    CRON_SECRET = (os.getenv("CRON_SECRET") or "").strip()
+
 
 class TestConfig(Config):
     TESTING = True
@@ -68,3 +83,8 @@ class TestConfig(Config):
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
     DB_BACKEND = "sqlite"
     WTF_CSRF_ENABLED = False
+    SCHEDULER_ENABLED = False
+    LLM_PROVIDER = "disabled"
+    GEMINI_API_KEY = ""
+    OPENAI_API_KEY = ""
+    CRON_SECRET = "test-cron-secret-value"

@@ -105,9 +105,64 @@
   <!-- Toast Notification Stack -->
   <div class="dg-toast-container" id="dgToasts"></div>
 
+  {% if current_user %}
+  <!-- Floating DataGuard AI Copilot Widget -->
+  <button type="button" class="dg-copilot-fab" id="dgCopilotFab" aria-label="Open DataGuard AI Copilot" title="DataGuard AI Copilot">
+    <i class="bi bi-stars" id="dgCopilotFabIcon"></i>
+    <span class="dg-copilot-fab-label">AI Copilot</span>
+  </button>
+
+  <section class="dg-copilot-panel d-none" id="dgCopilotPanel" aria-label="DataGuard AI Copilot chat">
+    <div class="dg-copilot-header">
+      <div class="d-flex align-items-center gap-2 min-w-0">
+        <div class="dg-copilot-avatar"><i class="bi bi-stars"></i></div>
+        <div class="min-w-0">
+          <div class="fw-bold text-white lh-sm" style="font-size:13.5px;">DataGuard AI Copilot</div>
+          <div class="d-flex align-items-center gap-1 mt-1">
+            <span class="dg-copilot-mode" id="dgCopilotMode">Connecting...</span>
+            <span class="dg-copilot-ctx text-truncate" id="dgCopilotCtx"></span>
+          </div>
+        </div>
+      </div>
+      <div class="d-flex align-items-center gap-1">
+        <button type="button" class="dg-copilot-icon-btn" id="dgCopilotClearBtn" title="Clear conversation" aria-label="Clear conversation">
+          <i class="bi bi-trash3"></i>
+        </button>
+        <button type="button" class="dg-copilot-icon-btn" id="dgCopilotCloseBtn" title="Close" aria-label="Close">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+    </div>
+
+    <div class="dg-copilot-messages" id="dgCopilotMessages"></div>
+
+    <div class="dg-copilot-suggestions d-none" id="dgCopilotSuggestions"></div>
+
+    <form class="dg-copilot-form" id="dgCopilotForm">
+      <textarea
+        id="dgCopilotInput"
+        class="dg-copilot-input"
+        rows="1"
+        maxlength="1500"
+        placeholder="Ask about health, lineage, incidents, trust..."
+        aria-label="Message DataGuard AI Copilot"
+      ></textarea>
+      <button type="submit" class="dg-copilot-send" id="dgCopilotSendBtn" aria-label="Send message" title="Send">
+        <i class="bi bi-send-fill"></i>
+      </button>
+    </form>
+    <div class="dg-copilot-disclaimer">
+      Read-only assistant grounded in live DataGuard metadata. Verify logs before acting.
+    </div>
+  </section>
+  {% endif %}
+
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  {% if current_user %}
+  <script src="{{ url_for('static', filename='js/copilot.js') }}"></script>
+  {% endif %}
   {% block scripts %}{% endblock %}
 </body>
 </html>

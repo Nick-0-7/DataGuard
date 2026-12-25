@@ -13,8 +13,67 @@
       renderCharts(data);
       renderMatrix(data.summaries);
       renderRecent(data.recent_results);
+      loadSchedule();
     } catch (err) {
       DG.toast(err.message, "error");
+    }
+  }
+
+  async function loadSchedule() {
+    const badge = document.getElementById("schedStatusBadge");
+    if (!badge) return;
+    try {
+      const data = await DG.api("/api/quality/schedule");
+      const s = data.schedule;
+
+      if (s.is_running) {
+        badge.className = "badge bg-info text-dark";
+        badge.textContent = "Running...";
+      } else if (s.is_enabled) {
+        badge.className = "badge bg-success-subtle text-success border border-success-subtle";
+        badge.textContent = data.thread_active ? "Active (Thread)" : "Active (Cron)";
+      } else {
+        badge.className = "badge bg-secondary-subtle text-secondary border";
+        badge.textContent = "Paused";
+      }
+
+      const enabledEl = document.getElementById("schedEnabledToggle");
+      if (enabledEl) enabledEl.checked = !!s.is_enabled;
+      const intervalEl = document.getElementById("schedIntervalSelect");
+      if (intervalEl) intervalEl.value = String(s.interval_minutes);
+      const incEl = document.getElementById("schedIncidentsToggle");
+      if (incEl) incEl.checked = !!s.create_incidents;
+
+      document.getElementById("schedLastRun").textContent = s.last_run_at ? `${DG.fmtDate(s.last_run_at)} (${s.last_run_trigger || "manual"})` : "Never";
+      document.getElementById("schedNextRun").textContent = s.next_run_at ? DG.fmtDate(s.next_run_at) : "Not scheduled";
+      document.getElementById("schedTotalRuns").textContent = DG.fmtNum(s.total_runs || 0);
+
+      const modeParts = [];
+      modeParts.push(data.thread_active ? "In-process loop" : (data.thread_configured ? "Loop starting" : "Thread off"));
+      modeParts.push(data.cron_secret_configured ? "Cron secret set" : "Admin-only trigger");
+      document.getElementById("schedModeInfo").textContent = modeParts.join(" • ");
+
+      const tbody = document.getElementById("schedHistoryBody");
+      const runs = data.recent_runs || [];
+      if (!runs.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="text-center py-2 text-muted small">No automated scans executed yet.</td></tr>`;
+      } else {
+        tbody.innerHTML = runs.slice(0, 6).map((r) => `
+          <tr>
+            <td class="dg-mono small fw-semibold">${DG.esc(r.run_code)}</td>
+            <td class="small text-capitalize">${DG.esc(r.trigger_type)}</td>
+            <td class="small text-muted">${DG.fmtDate(r.started_at)}</td>
+            <td class="small">${DG.fmtNum(r.assets_checked)}</td>
+            <td class="small">${r.checks_failed > 0 ? `<span class="text-danger fw-semibold">${r.checks_failed}</span>` : "0"} / ${r.checks_warning > 0 ? `<span class="text-warning fw-semibold">${r.checks_warning}</span>` : "0"}</td>
+            <td class="small">${r.incidents_created}</td>
+            <td class="small text-muted">${Number(r.duration_seconds || 0).toFixed(2)}s</td>
+            <td>${DG.badge(r.status === "issues_detected" ? "warning" : r.status, r.status.replace(/_/g, " "))}</td>
+          </tr>
+        `).join("");
+      }
+    } catch (err) {
+      badge.className = "badge bg-danger-subtle text-danger";
+      badge.textContent = "Unavailable";
     }
   }
 
@@ -170,6 +229,49 @@
         e.target.disabled = false;
       }
     });
+
+    const saveSchedBtn = document.getElementById("saveScheduleBtn");
+    if (saveSchedBtn) {
+      saveSchedBtn.addEventListener("click", async () => {
+        saveSchedBtn.disabled = true;
+        try {
+          const out = await DG.api("/api/quality/schedule", {
+            method: "PUT",
+            body: JSON.stringify({
+              is_enabled: document.getElementById("schedEnabledToggle").checked,
+              interval_minutes: Number(document.getElementById("schedIntervalSelect").value),
+              create_incidents: document.getElementById("schedIncidentsToggle").checked,
+            }),
+          });
+          DG.toast(out.message || "Schedule updated.", "success");
+          loadSchedule();
+        } catch (err) {
+          DG.toast(err.message, "error");
+        } finally {
+          saveSchedBtn.disabled = false;
+        }
+      });
+    }
+
+    const triggerCronBtn = document.getElementById("triggerCronScanBtn");
+    if (triggerCronBtn) {
+      triggerCronBtn.addEventListener("click", async () => {
+        triggerCronBtn.disabled = true;
+        try {
+          const out = await DG.api("/api/quality/cron/run", {
+            method: "POST",
+            body: JSON.stringify({ enforce_due: false }),
+          });
+          const msg = (out.run && out.run.summary) || out.reason || "Scheduled scan completed.";
+          DG.toast(msg, out.status === "issues_detected" ? "warning" : "success", 5000);
+          loadQuality();
+        } catch (err) {
+          DG.toast(err.message, "error");
+        } finally {
+          triggerCronBtn.disabled = false;
+        }
+      });
+    }
 
     document.querySelectorAll("[data-sim-type]").forEach((btn) => {
       btn.addEventListener("click", async () => {

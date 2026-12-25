@@ -1,9 +1,15 @@
 from collections import defaultdict
-from flask import Blueprint, jsonify, request
+import hmac
+from flask import Blueprint, current_app, jsonify, request
 from app.models import db
 from app.models.entities import DataAsset, QualityCheck, QualityResult
 from app.services.quality_service import run_quality_checks_all, run_quality_checks_for_asset
-from app.utils.decorators import get_current_user, login_required_api
+from app.services.scheduler_service import (
+    execute_scheduled_scan,
+    get_scheduler_overview,
+    update_schedule,
+)
+from app.utils.decorators import admin_required_api, get_current_user, login_required_api
 
 quality_bp = Blueprint("quality", __name__, url_prefix="/api/quality")
 
@@ -97,3 +103,95 @@ def run_asset_checks(asset_id: int):
         user=user,
     )
     return jsonify(scan)
+
+
+@quality_bp.get("/schedule")
+@login_required_api
+def get_schedule():
+    return jsonify(get_scheduler_overview())
+
+
+@quality_bp.put("/schedule")
+@admin_required_api
+def save_schedule():
+    data = request.get_json(silent=True) or {}
+    interval = data.get("interval_minutes")
+    if interval is not None:
+        try:
+            interval = int(interval)
+        except (TypeError, ValueError):
+            return jsonify({"error": "interval_minutes must be a valid integer."}), 400
+    is_enabled = data.get("is_enabled")
+    if is_enabled is not None:
+        is_enabled = bool(is_enabled)
+    create_incidents = data.get("create_incidents")
+    if create_incidents is not None:
+        create_incidents = bool(create_incidents)
+
+    try:
+        update_schedule(
+            is_enabled=is_enabled,
+            interval_minutes=interval,
+            create_incidents=create_incidents,
+            user=get_current_user(),
+        )
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+    return jsonify({
+        "message": "Automated monitoring schedule updated.",
+        **get_scheduler_overview(),
+    })
+
+
+def _has_valid_cron_secret() -> bool:
+    configured = (current_app.config.get("CRON_SECRET") or "").strip()
+    if not configured:
+        return False
+    header_token = (request.headers.get("X-Cron-Secret") or "").strip()
+    auth_header = (request.headers.get("Authorization") or "").strip()
+    if auth_header.lower().startswith("bearer "):
+        bearer_token = auth_header[7:].strip()
+    else:
+        bearer_token = ""
+    candidate = header_token or bearer_token
+    if not candidate:
+        return False
+    return hmac.compare_digest(candidate, configured)
+
+
+@quality_bp.post("/cron/run")
+def cron_run_quality_checks():
+    """Cron-triggered or admin-triggered automated quality scan endpoint.
+
+    Authenticate using either:
+      - `X-Cron-Secret: <CRON_SECRET>` header (or `Authorization: Bearer <CRON_SECRET>`)
+      - An authenticated administrator session
+    """
+    user = get_current_user()
+    via_secret = _has_valid_cron_secret()
+    via_admin = bool(user and user.is_active and user.role == "admin")
+
+    if not via_secret and not via_admin:
+        if user and user.is_active:
+            return jsonify({"error": "Administrator privileges or valid cron secret required."}), 403
+        return jsonify({"error": "Valid X-Cron-Secret header or administrator session required."}), 401
+
+    data = request.get_json(silent=True) or {}
+    enforce_due = bool(data.get("enforce_due", False))
+    create_incidents = data.get("create_incidents")
+    if create_incidents is not None:
+        create_incidents = bool(create_incidents)
+
+    trigger_type = "cron" if via_secret else "manual"
+    actor_name = "External Cron Trigger" if via_secret else (user.full_name if user else "Administrator")
+
+    result = execute_scheduled_scan(
+        trigger_type=trigger_type,
+        actor_name=actor_name,
+        user=user if via_admin and not via_secret else None,
+        create_incidents=create_incidents,
+        enforce_due=enforce_due,
+    )
+    code = 200 if result.get("status") != "error" else 500
+    return jsonify(result), code
