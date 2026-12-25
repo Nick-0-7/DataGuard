@@ -19,6 +19,11 @@
           <button class="btn btn-sm btn-light border" id="cyZoomInBtn" title="Zoom in"><i class="bi bi-zoom-in"></i></button>
           <button class="btn btn-sm btn-light border" id="cyZoomOutBtn" title="Zoom out"><i class="bi bi-zoom-out"></i></button>
           <button class="btn btn-sm btn-outline-secondary" id="cyResetBtn">Reset View</button>
+          {% if current_user and current_user.role == 'admin' %}
+          <button class="btn btn-sm btn-dg-primary" id="manageLineageBtn" data-bs-toggle="modal" data-bs-target="#manageLineageModal">
+            <i class="bi bi-link-45deg me-1"></i>Manage Links
+          </button>
+          {% endif %}
         </div>
       </div>
 
@@ -44,6 +49,83 @@
     </div>
   </div>
 </div>
+
+{% if current_user and current_user.role == 'admin' %}
+<!-- Admin Modal: Add / Delete Lineage Edges -->
+<div class="modal fade" id="manageLineageModal" tabindex="-1" aria-labelledby="manageLineageTitle" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <h5 class="modal-title fw-bold mb-0" id="manageLineageTitle">
+            <i class="bi bi-diagram-3 text-primary me-2"></i>Manage Lineage Links
+          </h5>
+          <div class="small text-muted">Connect upstream sources to downstream datasets or reports (cycles are blocked automatically).</div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <form id="addLineageForm" class="p-3 rounded-3 bg-light border mb-3">
+          <div class="fw-semibold small text-uppercase text-secondary mb-2">Add New Relationship</div>
+          <div id="addLineageError" class="alert alert-danger py-2 px-3 small d-none mb-2"></div>
+          <div class="row g-2 align-items-end">
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold mb-1" for="edgeUpstreamSelect">Upstream (Source) *</label>
+              <select id="edgeUpstreamSelect" class="form-select form-select-sm" required></select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold mb-1" for="edgeDownstreamSelect">Downstream (Target) *</label>
+              <select id="edgeDownstreamSelect" class="form-select form-select-sm" required></select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold mb-1" for="edgeTypeSelect">Relationship Type</label>
+              <select id="edgeTypeSelect" class="form-select form-select-sm">
+                <option value="ingestion">ingestion</option>
+                <option value="etl_transform" selected>etl_transform</option>
+                <option value="aggregation">aggregation</option>
+                <option value="direct_join">direct_join</option>
+                <option value="forecast_model">forecast_model</option>
+                <option value="bi_report">bi_report</option>
+              </select>
+            </div>
+            <div class="col-md-9">
+              <label class="form-label small fw-semibold mb-1" for="edgeNotesInput">Transformation Notes (optional)</label>
+              <input type="text" id="edgeNotesInput" class="form-control form-control-sm" placeholder="e.g. Joins uploaded lookup table on customer_id">
+            </div>
+            <div class="col-md-3">
+              <button type="submit" class="btn btn-sm btn-dg-primary w-100" id="addLineageSubmitBtn">
+                <i class="bi bi-plus-lg me-1"></i>Add Link
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <div class="fw-semibold small text-uppercase text-secondary">Existing Relationships (<span id="edgeCountLabel">0</span>)</div>
+        </div>
+        <div class="table-responsive border rounded-3">
+          <table class="dg-table mb-0">
+            <thead>
+              <tr>
+                <th>Upstream &rarr; Downstream</th>
+                <th>Type</th>
+                <th>Notes</th>
+                <th class="text-end">Action</th>
+              </tr>
+            </thead>
+            <tbody id="lineageEdgesTableBody">
+              <tr><td colspan="4" class="text-center py-3 text-muted small">Loading links...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-sm btn-light border" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
 {% endblock %}
 
 {% block scripts %}

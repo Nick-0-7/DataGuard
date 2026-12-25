@@ -523,3 +523,25 @@ def test_lineage_cycle_detection_and_diamond_highlight(client):
     }
     assert (f"asset_{assets['crm_export']}", f"asset_{assets['customers']}") in hl_edges
     assert (f"asset_{assets['crm_export']}", f"asset_{assets['orders_clean']}") in hl_edges
+
+    # List relationships
+    new_edge_id = add.get_json()["relationship"]["id"]
+    listing = client.get("/api/lineage/relationships")
+    assert listing.status_code == 200
+    assert listing.get_json()["total"] == 6
+
+    # RBAC: analyst cannot add or delete relationships
+    client.post("/api/auth/logout")
+    _login(client, "analyst", "test-analyst-pw-99")
+    assert client.post("/api/lineage/relationships", json={
+        "upstream_asset_id": assets["crm_export"],
+        "downstream_asset_id": assets["revenue_report"],
+    }).status_code == 403
+    assert client.delete(f"/api/lineage/relationships/{new_edge_id}").status_code == 403
+
+    # Admin deletes relationship & missing edge returns 404
+    client.post("/api/auth/logout")
+    _login(client, "admin", "test-admin-pw-99")
+    assert client.delete(f"/api/lineage/relationships/{new_edge_id}").status_code == 200
+    assert client.delete(f"/api/lineage/relationships/{new_edge_id}").status_code == 404
+    assert client.get("/api/lineage/relationships").get_json()["total"] == 5

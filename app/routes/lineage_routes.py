@@ -77,3 +77,33 @@ def add_relationship():
         commit=True,
     )
     return jsonify({"relationship": edge.to_dict()}), 201
+
+
+@lineage_bp.get("/relationships")
+@login_required_api
+def list_relationships():
+    edges = LineageRelationship.query.order_by(LineageRelationship.id.asc()).all()
+    return jsonify({"relationships": [e.to_dict() for e in edges], "total": len(edges)})
+
+
+@lineage_bp.delete("/relationships/<int:edge_id>")
+@admin_required_api
+def delete_relationship(edge_id: int):
+    edge = db.session.get(LineageRelationship, edge_id)
+    if not edge:
+        return jsonify({"error": "Lineage relationship not found."}), 404
+
+    up_name = edge.upstream_asset.name if edge.upstream_asset else str(edge.upstream_asset_id)
+    down_name = edge.downstream_asset.name if edge.downstream_asset else str(edge.downstream_asset_id)
+    db.session.delete(edge)
+    db.session.flush()
+    recalculate_all_trust_scores(persist=True)
+    log_activity(
+        action_type="lineage_deleted",
+        entity_type="lineage",
+        entity_id=f"{up_name}->{down_name}",
+        user=get_current_user(),
+        description=f"Removed lineage edge '{up_name}' -> '{down_name}'.",
+        commit=True,
+    )
+    return jsonify({"message": f"Removed lineage edge '{up_name}' -> '{down_name}'."})

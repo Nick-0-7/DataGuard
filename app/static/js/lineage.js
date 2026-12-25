@@ -237,6 +237,79 @@
     }
   }
 
+  async function loadManageModal() {
+    const upSel = document.getElementById("edgeUpstreamSelect");
+    const downSel = document.getElementById("edgeDownstreamSelect");
+    const tbody = document.getElementById("lineageEdgesTableBody");
+    const countLbl = document.getElementById("edgeCountLabel");
+    const errBox = document.getElementById("addLineageError");
+    if (!upSel || !downSel || !tbody) return;
+
+    if (errBox) errBox.classList.add("d-none");
+
+    try {
+      const [assetsResp, relResp] = await Promise.all([
+        DG.api("/api/assets"),
+        DG.api("/api/lineage/relationships"),
+      ]);
+      allAssets = assetsResp.assets || [];
+      const opts = allAssets
+        .map((a) => `<option value="${a.id}">${DG.esc(a.display_name)} (${DG.esc(a.name)})</option>`)
+        .join("");
+      upSel.innerHTML = opts;
+      downSel.innerHTML = opts;
+      if (allAssets.length > 1) downSel.selectedIndex = 1;
+
+      const edges = relResp.relationships || [];
+      if (countLbl) countLbl.textContent = String(edges.length);
+
+      if (!edges.length) {
+        tbody.innerHTML = `<tr><td colspan="4" class="text-center py-3 text-muted small">No lineage relationships configured yet.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = edges.map((e) => `
+        <tr>
+          <td class="small fw-semibold">
+            <span class="dg-mono">${DG.esc(e.upstream_name || e.upstream_asset_id)}</span>
+            <i class="bi bi-arrow-right text-muted mx-1"></i>
+            <span class="dg-mono">${DG.esc(e.downstream_name || e.downstream_asset_id)}</span>
+          </td>
+          <td><span class="badge text-bg-light border">${DG.esc(e.relationship_type)}</span></td>
+          <td class="small text-muted">${DG.esc(e.transformation_notes || "—")}</td>
+          <td class="text-end">
+            <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 del-edge-btn" data-edge-id="${e.id}" data-label="${DG.esc((e.upstream_name || e.upstream_asset_id) + ' → ' + (e.downstream_name || e.downstream_asset_id))}" title="Delete link">
+              <i class="bi bi-trash3"></i>
+            </button>
+          </td>
+        </tr>
+      `).join("");
+
+      tbody.querySelectorAll(".del-edge-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const edgeId = Number(btn.dataset.edgeId);
+          const label = btn.dataset.label;
+          if (!confirm(`Remove lineage link "${label}"? Trust scores will be recalculated.`)) return;
+          btn.disabled = true;
+          try {
+            const out = await DG.api(`/api/lineage/relationships/${edgeId}`, { method: "DELETE" });
+            DG.toast(out.message || "Lineage link removed.", "success");
+            const focusVal = document.getElementById("lineageFocusSelect").value;
+            await Promise.all([
+              loadManageModal(),
+              loadLineage(focusVal ? Number(focusVal) : null),
+            ]);
+          } catch (err) {
+            DG.toast(err.message, "error");
+            btn.disabled = false;
+          }
+        });
+      });
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="4" class="text-center py-3 text-danger small">${DG.esc(err.message)}</td></tr>`;
+    }
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     const params = new URLSearchParams(window.location.search);
     const initialFocus = params.get("focus") ? Number(params.get("focus")) : null;
@@ -253,6 +326,47 @@
       document.getElementById("lineageFocusSelect").value = "";
       loadLineage(null);
     });
+
+    const manageModalEl = document.getElementById("manageLineageModal");
+    if (manageModalEl) {
+      manageModalEl.addEventListener("show.bs.modal", loadManageModal);
+    }
+
+    const addForm = document.getElementById("addLineageForm");
+    if (addForm) {
+      addForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const errBox = document.getElementById("addLineageError");
+        const submitBtn = document.getElementById("addLineageSubmitBtn");
+        errBox.classList.add("d-none");
+        submitBtn.disabled = true;
+
+        try {
+          const payload = {
+            upstream_asset_id: Number(document.getElementById("edgeUpstreamSelect").value),
+            downstream_asset_id: Number(document.getElementById("edgeDownstreamSelect").value),
+            relationship_type: document.getElementById("edgeTypeSelect").value,
+            transformation_notes: document.getElementById("edgeNotesInput").value.trim(),
+          };
+          await DG.api("/api/lineage/relationships", {
+            method: "POST",
+            body: JSON.stringify(payload),
+          });
+          document.getElementById("edgeNotesInput").value = "";
+          DG.toast("Lineage link added and trust scores recalculated.", "success");
+          const focusVal = document.getElementById("lineageFocusSelect").value;
+          await Promise.all([
+            loadManageModal(),
+            loadLineage(focusVal ? Number(focusVal) : null),
+          ]);
+        } catch (err) {
+          errBox.textContent = err.message;
+          errBox.classList.remove("d-none");
+        } finally {
+          submitBtn.disabled = false;
+        }
+      });
+    }
   });
 
   window.dgRefreshPage = () => {

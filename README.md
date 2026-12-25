@@ -107,7 +107,7 @@ Open `http://127.0.0.1:5000` in your browser.
 | Health | `GET /api/health` |
 | Dashboard | `GET /api/dashboard` |
 | Assets | `GET/POST /api/assets`, `GET/PUT/DELETE /api/assets/<id>`, `POST /api/assets/upload` |
-| Lineage | `GET /api/lineage`, `GET /api/lineage/<id>/dependencies`, `POST /api/lineage/relationships` |
+| Lineage | `GET /api/lineage`, `GET /api/lineage/<id>/dependencies`, `GET/POST /api/lineage/relationships`, `DELETE /api/lineage/relationships/<id>` |
 | Quality | `GET /api/quality/overview`, `POST /api/quality/run`, `POST /api/quality/run/<id>`, `GET/PUT /api/quality/schedule`, `POST /api/quality/cron/run` |
 | Anomalies & Impact | `GET /api/anomalies`, `GET /api/impact/<id>` |
 | Incidents | `GET /api/incidents`, `GET /api/incidents/<id>`, `POST /api/incidents/<id>/analyze`, `POST /api/incidents/<id>/ai-summary`, `PATCH /api/incidents/<id>/status` |
