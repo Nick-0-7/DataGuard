@@ -482,3 +482,23 @@ def test_ai_copilot_llm_citation_whitelist(app_ctx, client, monkeypatch):
     assert len(msg["citations"]) == 1
     assert msg["citations"][0]["code"] == "AST-003"
     assert msg["citations"][0]["url"].startswith("/assets/")
+
+
+def test_gemini_retries_and_falls_back_on_503(monkeypatch):
+    import urllib.error
+    from app.services import ai_rca_service
+
+    calls = []
+
+    def fake_once(prompt, api_key, model, timeout):
+        calls.append(model)
+        if model == "gemini-2.5-flash":
+            raise urllib.error.HTTPError("https://example.test", 503, "Service Unavailable", {}, None)
+        return '{"ok": true}'
+
+    monkeypatch.setattr(ai_rca_service, "_call_gemini_once", fake_once)
+    monkeypatch.setattr(ai_rca_service.time, "sleep", lambda *_: None)
+    out = ai_rca_service._call_gemini("prompt", "key", "gemini-2.5-flash", 5)
+    assert out == '{"ok": true}'
+    # Primary retried twice before falling back to gemini-2.5-flash-lite
+    assert calls == ["gemini-2.5-flash", "gemini-2.5-flash", "gemini-2.5-flash-lite"]
