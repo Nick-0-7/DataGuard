@@ -17,7 +17,6 @@ Guardrails enforced on every summary:
 """
 import json
 import re
-import time
 import urllib.error
 import urllib.request
 from flask import current_app
@@ -25,9 +24,6 @@ from app.models import db
 from app.models.entities import Incident, IncidentAISummary, utcnow
 from app.services.activity_service import log_activity
 from app.services.lineage_service import get_downstream_impact
-
-RETRYABLE_HTTP_CODES = {429, 500, 502, 503, 504}
-GEMINI_FALLBACK_MODELS = ("gemini-2.5-flash-lite", "gemini-flash-latest")
 
 DEFAULT_DISCLAIMER = (
     "This summary is a decision aid generated strictly from DataGuard's ranked rule-based evidence. "
@@ -137,13 +133,13 @@ def _strip_json_fences(raw_text: str) -> str:
     return text.strip()
 
 
-def _call_gemini_once(prompt: str, api_key: str, model: str, timeout: int) -> str:
+def _call_gemini(prompt: str, api_key: str, model: str, timeout: int) -> str:
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
     payload = {
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
             "temperature": 0.15,
-            "maxOutputTokens": 1500,
+            "maxOutputTokens": 700,
             "responseMimeType": "application/json",
         },
     }
@@ -162,38 +158,6 @@ def _call_gemini_once(prompt: str, api_key: str, model: str, timeout: int) -> st
     if not parts or not parts[0].get("text"):
         raise ValueError("Gemini returned empty text.")
     return parts[0]["text"]
-
-
-def _call_gemini(prompt: str, api_key: str, model: str, timeout: int) -> str:
-    """Call Gemini REST API with retry on transient 429/5xx and model fallback."""
-    candidates = [model] + [m for m in GEMINI_FALLBACK_MODELS if m != model]
-    last_exc = None
-
-    for idx, candidate in enumerate(candidates):
-        attempts = 2 if idx == 0 else 1
-        for attempt in range(attempts):
-            try:
-                return _call_gemini_once(prompt, api_key, candidate, timeout)
-            except urllib.error.HTTPError as exc:
-                last_exc = exc
-                if exc.code in RETRYABLE_HTTP_CODES:
-                    if attempt < attempts - 1:
-                        time.sleep(0.6)
-                        continue
-                    break  # try next fallback model
-                if exc.code == 404 and idx < len(candidates) - 1:
-                    break  # model unavailable on this key, try fallback
-                raise
-            except (urllib.error.URLError, TimeoutError) as exc:
-                last_exc = exc
-                if attempt < attempts - 1:
-                    time.sleep(0.6)
-                    continue
-                break
-
-    if last_exc is not None:
-        raise last_exc
-    raise RuntimeError("Gemini call failed with no response.")
 
 
 def _call_openai(prompt: str, api_key: str, model: str, base_url: str, timeout: int) -> str:
